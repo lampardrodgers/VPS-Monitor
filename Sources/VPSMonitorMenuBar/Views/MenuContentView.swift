@@ -65,6 +65,7 @@ struct MenuContentView: View {
                     .background(SlimScrollbarConfigurator())
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .scrollIndicators(.hidden)
                 .coordinateSpace(name: "serverReorderArea")
                 .onPreferenceChange(InstanceFramePreferenceKey.self) {
                     reorderFrames = $0

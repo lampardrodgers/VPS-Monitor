@@ -58,6 +58,7 @@ struct ServerDetailView: View {
                     .id("detailContentTop")
                     .background(SlimScrollbarConfigurator())
                 }
+                .scrollIndicators(.hidden)
                 .onChange(of: isEditingAlias) {
                     if isEditingAlias {
                         withAnimation { proxy.scrollTo("detailContentTop", anchor: .top) }
