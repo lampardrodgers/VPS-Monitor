@@ -56,6 +56,7 @@ struct ServerDetailView: View {
                     }
                     .padding(14)
                     .id("detailContentTop")
+                    .background(SlimScrollbarConfigurator())
                 }
                 .onChange(of: isEditingAlias) {
                     if isEditingAlias {
@@ -74,7 +75,6 @@ struct ServerDetailView: View {
             VisualEffectBackground(material: .underWindowBackground)
                 .ignoresSafeArea()
         }
-        .scrollIndicators(.hidden)
         .navigationTitle(store.displayName(for: current))
     }
 

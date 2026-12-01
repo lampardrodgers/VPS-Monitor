@@ -32,6 +32,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
     // Ignore SwiftUI's initial fitting pass; it is not a user resize and must
     // not overwrite the remembered/default panel size.
     private var isRestoringSize = true
+    private var suppressedReopenUntil: Date = .distantPast
 
     var isVisible: Bool { panel.isVisible }
 
@@ -85,12 +86,17 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
     func toggle(anchorPoint: NSPoint) {
         if panel.isVisible {
             hide()
-        } else {
-            show(anchorPoint: anchorPoint)
+            return
         }
+        if Date() < suppressedReopenUntil {
+            suppressedReopenUntil = .distantPast
+            return
+        }
+        show(anchorPoint: anchorPoint)
     }
 
-    func hide() {
+    func hide(suppressReopenFor duration: TimeInterval = 0) {
+        suppressedReopenUntil = duration > 0 ? Date().addingTimeInterval(duration) : .distantPast
         panel.orderOut(nil)
     }
 

@@ -145,6 +145,7 @@ extension InstanceObservation {
         case "virtfusion", "greencloud": "GreenCloud"
         case "virtualizor", "dedione": "DediOne"
         case "racknerd": "RackNerd"
+        case "666clouds": "六六云"
         default: provider.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }

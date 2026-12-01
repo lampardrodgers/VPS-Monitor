@@ -62,9 +62,9 @@ struct MenuContentView: View {
                         }
                     }
                     .padding(12)
+                    .background(SlimScrollbarConfigurator())
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .scrollIndicators(.hidden)
                 .coordinateSpace(name: "serverReorderArea")
                 .onPreferenceChange(InstanceFramePreferenceKey.self) {
                     reorderFrames = $0
@@ -134,8 +134,10 @@ struct MenuContentView: View {
                     isReordering.toggle()
                 } label: {
                     Image(systemName: isReordering ? "checkmark" : "arrow.up.arrow.down")
-                        .frame(width: 16, height: 16)
+                        .frame(width: 20, height: 20)
                 }
+                .frame(width: 20, height: 20)
+                .fixedSize()
                 .help(isReordering ? "完成排序" : "调整 VPS 顺序")
                 .buttonStyle(.borderless)
 
@@ -143,8 +145,10 @@ struct MenuContentView: View {
                     isImporting = true
                 } label: {
                     Image(systemName: "plus")
-                        .frame(width: 16, height: 16)
+                        .frame(width: 20, height: 20)
                 }
+                .frame(width: 20, height: 20)
+                .fixedSize()
                 .help("导入 VPS 监控源")
                 .buttonStyle(.borderless)
 
@@ -153,10 +157,13 @@ struct MenuContentView: View {
                 } label: {
                     RefreshButtonLabel(isRefreshing: isAnyRefreshing)
                 }
+                .frame(width: 20, height: 20)
+                .fixedSize()
                 .disabled(isAnyRefreshing)
                 .help("刷新缓存数据并实时查询阿里云")
                 .buttonStyle(.borderless)
             }
+            .frame(height: 34)
 
             if store.instances.count > 5 || !searchText.isEmpty {
                 TextField("搜索名称、备注、供应商或区域", text: $searchText)
@@ -555,7 +562,7 @@ private struct RefreshButtonLabel: View {
                 Image(systemName: "arrow.clockwise")
             }
         }
-        .frame(width: 16, height: 16)
+        .frame(width: 20, height: 20)
         .transaction { $0.animation = nil }
     }
 }

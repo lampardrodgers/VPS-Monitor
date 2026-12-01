@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.toolTip = "VPS Monitor"
         button.target = self
         button.action = #selector(toggleMenuBarPanel(_:))
-        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        button.sendAction(on: [.leftMouseDown, .rightMouseDown])
         let settingsBridge = SettingsActionHostingView(rootView: SettingsActionBridge { [weak self] action in
             self?.openSettingsAction = action
         })
@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleMenuBarPanel(_ sender: NSStatusBarButton) {
         if let event = NSApp.currentEvent,
-           event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+           event.type == .rightMouseDown || event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
             menuBarPanelController?.hide()
             showContextMenu()
             return
@@ -207,7 +207,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidResignActive(_ notification: Notification) {
         guard !isPanelTestRun,
               menuBarPanelController?.isVisible == true else { return }
-        menuBarPanelController?.hide()
+        menuBarPanelController?.hide(suppressReopenFor: isMouseOverStatusItem ? 0.35 : 0)
+    }
+
+    private var isMouseOverStatusItem: Bool {
+        guard let button = statusItem?.button,
+              let window = button.window else { return false }
+        let buttonRectInScreen = window.convertToScreen(button.convert(button.bounds, to: nil))
+        return buttonRectInScreen.contains(NSEvent.mouseLocation)
     }
 
     private func showPreviewWindow() {
