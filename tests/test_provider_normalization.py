@@ -4,6 +4,7 @@ import unittest
 
 from vpsmonitor.collectors.clouds666 import Clouds666Collector
 from vpsmonitor.collectors.panstar import PanstarCollector
+from vpsmonitor.collectors.quota_broker import QuotaBrokerCollector
 from vpsmonitor.collectors.solusvm import RackNerdCollector, _parse_xml_fragment
 from vpsmonitor.collectors.virtualizor import VirtualizorCollector
 from vpsmonitor.collectors.aliyun_swas import AliyunSwasCollector
@@ -240,6 +241,33 @@ class ProviderNormalizationTests(unittest.TestCase):
         )
         self.assertEqual(unavailable.status, "suspended")
         self.assertEqual(unavailable.quota, {})
+
+    def test_aaitr_quota_broker_normalization(self) -> None:
+        collector = QuotaBrokerCollector(
+            {
+                "instance_id": "verizon",
+                "name": "AaITR Demo",
+                "traffic_total_gb": 2000,
+                "location": "US",
+            },
+            timeout=1,
+        )
+        result = collector._observation(
+            {
+                "global_used_GB": 125.5,
+                "cycle_start_UTC": "2026-11-21T03:10:00+00:00",
+                "next_reset_UTC": "2026-12-21T03:10:00+00:00",
+                "last_update_UTC": "2026-12-01T02:00:00+00:00",
+                "accounts": [{"account": "u1", "status": "active"}],
+            }
+        )
+        self.assertEqual(result.provider, "aaitr")
+        self.assertEqual(result.instance_key, "verizon")
+        self.assertEqual(result.status, "running")
+        self.assertEqual(result.quota["traffic_used_bytes"], int(round(125.5 * 1024**3)))
+        self.assertEqual(result.quota["traffic_total_bytes"], 2000 * 1024**3)
+        self.assertEqual(result.quota["traffic_reset_at"], "2026-12-21T03:10:00+00:00")
+        self.assertEqual(result.metadata["location"], "US")
 
 
 if __name__ == "__main__":

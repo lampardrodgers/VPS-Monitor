@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## api-v0.4.5 - 2026-12-01
+
+- Added the `aaitr` (`QuotaBrokerCollector`) read-only collector for self-hosted Quota Console status endpoints with Bearer Token authentication, configurable monthly traffic quota, and automatic reset-time parsing.
+
 ## api-v0.4.4 - 2026-12-01
 
 - Added the 666Clouds (`666clouds`) read-only traffic API v1 collector (`/api/v1/services/traffic`) with cursor pagination, strict null semantics, and automatic reset-time parsing.

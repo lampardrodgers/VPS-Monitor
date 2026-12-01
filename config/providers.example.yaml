@@ -77,3 +77,14 @@ providers:
     base_url: https://666clouds.com
     token:
       env: VPSMON_666CLOUDS_TOKEN
+
+  aaitr:
+    enabled: false
+    base_url: http://127.0.0.1:18765
+    status_path: /internal/readonly-status
+    instance_id: verizon
+    name: AaITR 示例节点
+    traffic_total_gb: 2000
+    location: US
+    token:
+      env: VPSMON_AAITR_TOKEN

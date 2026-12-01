@@ -9,6 +9,7 @@ from .collectors import (
     BandwagonCollector,
     Clouds666Collector,
     PanstarCollector,
+    QuotaBrokerCollector,
     RackNerdCollector,
     VirtFusionCollector,
     VirtualizorCollector,
@@ -27,6 +28,7 @@ COLLECTORS: dict[str, type[Collector]] = {
     "dedione": VirtualizorCollector,
     "racknerd": RackNerdCollector,
     "666clouds": Clouds666Collector,
+    "aaitr": QuotaBrokerCollector,
 }
 
 
