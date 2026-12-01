@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 
+from vpsmonitor.collectors.clouds666 import Clouds666Collector
 from vpsmonitor.collectors.panstar import PanstarCollector
 from vpsmonitor.collectors.solusvm import RackNerdCollector, _parse_xml_fragment
 from vpsmonitor.collectors.virtualizor import VirtualizorCollector
@@ -156,6 +157,89 @@ class ProviderNormalizationTests(unittest.TestCase):
         self.assertEqual(result.metrics["disk_used_bytes"], 8192000 * 1024)
         self.assertEqual(result.quota["traffic_used_bytes"], int(15360.5 * 1024**2))
         self.assertNotIn("traffic_total_bytes", result.quota)
+
+    def test_666clouds_traffic_and_null_semantics(self) -> None:
+        collector = Clouds666Collector({}, timeout=1)
+        normal = collector._observation(
+            "1001",
+            {
+                "serviceId": 1001,
+                "name": "demo-node",
+                "productName": "US Residential Plan",
+                "serviceStatus": "active",
+                "traffic": {
+                    "status": "available",
+                    "downloadBytes": "500000000",
+                    "uploadBytes": "100000000",
+                    "usedBytes": "600000000",
+                    "quotaBytes": "2199023255552",
+                    "remainingBytes": "2198423255552",
+                    "usedPercent": 0.03,
+                    "unlimited": False,
+                    "meteringMode": "both",
+                    "fetchedAt": "2026-11-24T06:00:00.000Z",
+                    "cacheAgeSeconds": 0,
+                    "errorCode": None,
+                },
+                "cycle": {
+                    "manager": "site",
+                    "state": "active",
+                    "nextResetAt": "2026-12-23T08:00:00.000Z",
+                    "resetStatus": "scheduled",
+                },
+                "policy": {
+                    "state": "normal",
+                    "liveApplied": True,
+                    "downloadLimitBps": 200000000,
+                    "uploadLimitBps": 200000000,
+                    "observedAt": "2026-11-24T06:00:00.000Z",
+                },
+            },
+        )
+        self.assertEqual(normal.status, "running")
+        self.assertEqual(normal.quota["traffic_used_bytes"], 600_000_000)
+        self.assertEqual(normal.quota["traffic_total_bytes"], 2_199_023_255_552)
+        self.assertEqual(normal.quota["traffic_reset_at"], "2026-12-23T08:00:00.000Z")
+        self.assertNotIn("traffic_unlimited", normal.quota)
+
+        unavailable = collector._observation(
+            "1002",
+            {
+                "serviceId": 1002,
+                "name": "demo-unavailable",
+                "productName": "JP Plan",
+                "serviceStatus": "suspended",
+                "traffic": {
+                    "status": "unavailable",
+                    "downloadBytes": None,
+                    "uploadBytes": None,
+                    "usedBytes": None,
+                    "quotaBytes": None,
+                    "remainingBytes": None,
+                    "usedPercent": None,
+                    "unlimited": None,
+                    "meteringMode": "unknown",
+                    "fetchedAt": None,
+                    "cacheAgeSeconds": None,
+                    "errorCode": "upstream_timeout",
+                },
+                "cycle": {
+                    "manager": "site",
+                    "state": "active",
+                    "nextResetAt": None,
+                    "resetStatus": "unknown",
+                },
+                "policy": {
+                    "state": "normal",
+                    "liveApplied": None,
+                    "downloadLimitBps": None,
+                    "uploadLimitBps": None,
+                    "observedAt": None,
+                },
+            },
+        )
+        self.assertEqual(unavailable.status, "suspended")
+        self.assertEqual(unavailable.quota, {})
 
 
 if __name__ == "__main__":

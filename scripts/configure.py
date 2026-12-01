@@ -162,6 +162,14 @@ def _configure(template_path: Path) -> tuple[dict[str, Any], dict[str, str], lis
         secrets["VPSMON_DEDIONE_API_PASS"] = _secret("Virtualizor API Pass")
         enabled.append("dedione")
 
+    if _yes_no("启用 六六云 / 666Clouds"):
+        provider = providers.setdefault("666clouds", {})
+        provider["enabled"] = True
+        provider["base_url"] = _text("666Clouds API 地址", default="https://666clouds.com")
+        provider["token"] = {"env": "VPSMON_666CLOUDS_TOKEN"}
+        secrets["VPSMON_666CLOUDS_TOKEN"] = _secret("666Clouds 只读流量密钥")
+        enabled.append("666clouds")
+
     return config, secrets, enabled
 
 

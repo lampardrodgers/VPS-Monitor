@@ -4,7 +4,7 @@ VPS Monitor 的只读采集与查询服务。它从多家 VPS 供应商 API 采�
 SQLite，并向 [`mac`](https://github.com/lampardrodgers/VPS-Monitor/tree/mac) 与
 [`web`](https://github.com/lampardrodgers/VPS-Monitor/tree/web) 客户端提供统一接口。
 
-当前版本：`0.4.3`。
+当前版本：`0.4.4`。
 
 ## VPS 一键安装
 
@@ -66,11 +66,13 @@ ssh -N -L 8787:127.0.0.1:18787 user@<SERVER_IP>
 
 ## 支持的供应商
 
+- RackNerd / SolusVM
 - BandwagonHost / KiwiVM
 - 阿里云轻量应用服务器 SWAS
 - PanstarCloud API V1
 - GreenCloud / VirtFusion
 - DediOne / Virtualizor
+- 六六云 / 666Clouds API V1
 
 ## 安全约束
 

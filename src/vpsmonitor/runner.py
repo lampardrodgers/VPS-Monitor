@@ -7,6 +7,7 @@ from typing import Any
 from .collectors import (
     AliyunSwasCollector,
     BandwagonCollector,
+    Clouds666Collector,
     PanstarCollector,
     RackNerdCollector,
     VirtFusionCollector,
@@ -25,6 +26,7 @@ COLLECTORS: dict[str, type[Collector]] = {
     "greencloud": VirtFusionCollector,
     "dedione": VirtualizorCollector,
     "racknerd": RackNerdCollector,
+    "666clouds": Clouds666Collector,
 }
 
 

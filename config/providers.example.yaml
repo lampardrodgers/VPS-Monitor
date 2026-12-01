@@ -71,3 +71,9 @@ providers:
     api_pass:
       env: VPSMON_DEDIONE_API_PASS
     verify_tls: true
+
+  666clouds:
+    enabled: false
+    base_url: https://666clouds.com
+    token:
+      env: VPSMON_666CLOUDS_TOKEN

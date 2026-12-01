@@ -25,6 +25,7 @@ SECRET_FIELDS = (
     ("VPSMON_DEDIONE_API_PASS", "DediOne API Pass"),
     ("VPSMON_RACKNERD_API_KEY_1", "RackNerd API Key"),
     ("VPSMON_RACKNERD_API_HASH_1", "RackNerd API Hash"),
+    ("VPSMON_666CLOUDS_TOKEN", "666Clouds 只读流量密钥"),
 )
 
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## api-v0.4.4 - 2026-12-01
+
+- Added the 666Clouds (`666clouds`) read-only traffic API v1 collector (`/api/v1/services/traffic`) with cursor pagination, strict null semantics, and automatic reset-time parsing.
+- Included `active` in API summary online status normalization and added interactive configuration support for `VPSMON_666CLOUDS_TOKEN`.
+
 ## api-v0.4.3 - 2026-11-17
 
 - Added per-provider `timeout_seconds` support and raised the default Virtualizor request timeout for slow control panels.

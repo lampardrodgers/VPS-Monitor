@@ -542,7 +542,7 @@ def _decode_api_row(row: sqlite3.Row) -> dict[str, Any]:
 
 
 def _is_online(status: Any) -> bool:
-    return str(status or "").casefold() in {"running", "ready", "online", "1"}
+    return str(status or "").casefold() in {"running", "ready", "online", "active", "1"}
 
 
 def _integer(value: Any) -> int:
