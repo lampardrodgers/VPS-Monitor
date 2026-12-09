@@ -467,22 +467,29 @@ final class MonitorStore: ObservableObject {
 
         let blockedSourceIDs = initialResults.isEmpty ? Set<UUID>() : Set(tunnelSources.map(\.id))
         let fetchableSources = enabled.filter { !blockedSourceIDs.contains($0.id) }
-        let fetchedResults = await withTaskGroup(of: LiveFetchResult.self, returning: [LiveFetchResult].self) { group in
-            for source in fetchableSources {
-                group.addTask {
-                    do {
-                        let client = try APIClient(baseURL: source.normalizedBaseURL)
-                        return .success(source, try await client.fetchAliyunLive())
-                    } catch is CancellationError {
-                        return .cancelled
-                    } catch {
-                        return .failure(source.name, error.localizedDescription)
-                    }
+        var fetchedResults = await fetchAliyunLiveBatch(for: fetchableSources)
+
+        let tunnelSourceNames = Set(tunnelSources.map(\.name))
+        let hasRetryableTunnelFailure = fetchedResults.contains { result in
+            if case let .failure(sourceName, message) = result,
+               tunnelSourceNames.contains(sourceName),
+               message.contains("无法连接到本地监控 API") {
+                return true
+            }
+            return false
+        }
+        if hasRetryableTunnelFailure, !Task.isCancelled {
+            sshTunnel.resetOwnedTunnelIfPossible()
+            sshTunnel.release(acquiredTunnel)
+            acquiredTunnel = false
+            do {
+                acquiredTunnel = try await sshTunnel.acquireIfNeeded(for: tunnelSources)
+                fetchedResults = await fetchAliyunLiveBatch(for: fetchableSources)
+            } catch {
+                fetchedResults = tunnelSources.map {
+                    .failure($0.name, "临时 SSH 连接失败：\(error.localizedDescription)")
                 }
             }
-            var collected: [LiveFetchResult] = []
-            for await result in group { collected.append(result) }
-            return collected
         }
         let results = initialResults + fetchedResults
 
@@ -526,6 +533,26 @@ final class MonitorStore: ObservableObject {
             persistCache()
         } else if let firstError = errors.first {
             liveRefreshError = firstError
+        }
+    }
+
+    private func fetchAliyunLiveBatch(for sources: [MonitorSource]) async -> [LiveFetchResult] {
+        await withTaskGroup(of: LiveFetchResult.self, returning: [LiveFetchResult].self) { group in
+            for source in sources {
+                group.addTask {
+                    do {
+                        let client = try APIClient(baseURL: source.normalizedBaseURL)
+                        return .success(source, try await client.fetchAliyunLive())
+                    } catch is CancellationError {
+                        return .cancelled
+                    } catch {
+                        return .failure(source.name, error.localizedDescription)
+                    }
+                }
+            }
+            var collected: [LiveFetchResult] = []
+            for await result in group { collected.append(result) }
+            return collected
         }
     }
 

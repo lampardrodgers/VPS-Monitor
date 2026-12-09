@@ -25,11 +25,14 @@ enum SSHTunnelError: LocalizedError {
 @MainActor
 final class EphemeralSSHTunnel {
     private var process: Process?
+    private var stoppingProcess: Process?
     private var leaseCount = 0
     private var pendingStopTask: Task<Void, Never>?
+    private var readyTask: Task<Void, Error>?
 
     deinit {
         pendingStopTask?.cancel()
+        readyTask?.cancel()
         if process?.isRunning == true {
             process?.terminate()
         }
@@ -53,7 +56,7 @@ final class EphemeralSSHTunnel {
         pendingStopTask = nil
         leaseCount += 1
         do {
-            try await ensureReady(configuration)
+            try await ensureReadySingleFlight(configuration)
             return true
         } catch {
             leaseCount = max(0, leaseCount - 1)
@@ -67,18 +70,58 @@ final class EphemeralSSHTunnel {
         leaseCount = max(0, leaseCount - 1)
         guard leaseCount == 0 else { return }
 
-        // refreshAll() 会紧接着执行普通与实时请求。留一个极短的交接窗口，
-        // 可以复用同一个 SSH 进程，避免刚释放端口就立即重新绑定。
+        // 保留 5 秒复用窗口，覆盖 refresh() / refreshAliyunLive() / 详情历史加载
+        // 之间的衔接，避免频繁销毁并重建 SSH 导致端口短暂不可达。
         pendingStopTask?.cancel()
         pendingStopTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
             self?.stopIfUnused()
         }
     }
 
+    /// Forces the currently owned SSH tunnel to be recycled when a request hits
+    /// a broken local forwarded socket (for example after macOS sleep/wake).
+    func resetOwnedTunnelIfPossible() {
+        guard leaseCount <= 1 else { return }
+        readyTask?.cancel()
+        readyTask = nil
+        stopOwnedProcess()
+    }
+
+    private func ensureReadySingleFlight(_ configuration: SSHTunnelConfiguration) async throws {
+        if let existing = readyTask {
+            try await existing.value
+            if process?.isRunning == true {
+                return
+            }
+            if stoppingProcess == nil, await endpointIsReady(configuration) {
+                return
+            }
+        }
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            try await self.ensureReady(configuration)
+        }
+        readyTask = task
+        defer {
+            if readyTask == task {
+                readyTask = nil
+            }
+        }
+        try await task.value
+    }
+
     private func ensureReady(_ configuration: SSHTunnelConfiguration) async throws {
-        if await endpointIsReady(configuration) { return }
+        await waitForStoppingProcess()
+
+        if process?.isRunning == true, await endpointIsReady(configuration) {
+            return
+        }
+        if process == nil, await endpointIsReady(configuration) {
+            // An externally managed tunnel is already listening on the loopback port.
+            return
+        }
 
         if process?.isRunning != true {
             let ssh = Process()
@@ -110,10 +153,22 @@ final class EphemeralSSHTunnel {
         throw SSHTunnelError.connectionTimeout
     }
 
+    private func waitForStoppingProcess() async {
+        guard let dying = stoppingProcess else { return }
+        for _ in 0..<25 {
+            if !dying.isRunning { break }
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+        if !dying.isRunning {
+            stoppingProcess = nil
+        }
+    }
+
     private func endpointIsReady(_ configuration: SSHTunnelConfiguration) async -> Bool {
         guard let url = configuration.healthURL else { return false }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 0.8)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.0)
         request.httpMethod = "GET"
+        request.setValue("close", forHTTPHeaderField: "Connection")
         do {
             let (_, response) = try await URLSession.shared.data(for: request)
             return response is HTTPURLResponse
@@ -144,7 +199,10 @@ final class EphemeralSSHTunnel {
 
     private func stopOwnedProcess() {
         guard let process else { return }
-        if process.isRunning { process.terminate() }
+        if process.isRunning {
+            process.terminate()
+            stoppingProcess = process
+        }
         self.process = nil
     }
 

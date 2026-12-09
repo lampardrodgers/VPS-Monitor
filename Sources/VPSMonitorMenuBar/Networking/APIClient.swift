@@ -147,6 +147,10 @@ struct APIClient: Sendable {
         if cachePolicy == .reloadIgnoringLocalCacheData {
             request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         }
+        if let host = url.host?.lowercased(), ["127.0.0.1", "localhost", "::1"].contains(host) {
+            // Avoid reusing dead keep-alive sockets across ephemeral SSH tunnel restarts.
+            request.setValue("close", forHTTPHeaderField: "Connection")
+        }
 
         let data: Data
         let response: URLResponse
