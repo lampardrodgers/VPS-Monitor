@@ -6,6 +6,8 @@ import os
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -492,17 +494,27 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
     return application
 
 
-def _connect(path: Path) -> sqlite3.Connection:
+@contextmanager
+def _connect(path: Path) -> Iterator[sqlite3.Connection]:
     connection = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
-    return connection
-
-
-def _connect_or_503(path: Path) -> sqlite3.Connection:
     try:
-        return _connect(path)
+        yield connection
+    finally:
+        connection.close()
+
+
+@contextmanager
+def _connect_or_503(path: Path) -> Iterator[sqlite3.Connection]:
+    try:
+        connection = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
+        connection.row_factory = sqlite3.Row
     except (OSError, sqlite3.Error):
         raise HTTPException(status_code=503, detail="监控数据库不可用") from None
+    try:
+        yield connection
+    finally:
+        connection.close()
 
 
 def _latest_rows(path: Path, *, include_removed: bool = False) -> list[dict[str, Any]]:

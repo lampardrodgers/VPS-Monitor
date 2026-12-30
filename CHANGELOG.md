@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## api-v0.4.6 - 2026-12-30
+
+- Fixed a read-only SQLite connection file descriptor leak in `vpsmonitor.api` by explicitly closing connections via `@contextmanager`, preventing `OSError: [Errno 24] Too many open files` after long uptime.
+
 ## api-v0.4.5 - 2026-12-01
 
 - Added the `aaitr` (`QuotaBrokerCollector`) read-only collector for self-hosted Quota Console status endpoints with Bearer Token authentication, configurable monthly traffic quota, and automatic reset-time parsing.
