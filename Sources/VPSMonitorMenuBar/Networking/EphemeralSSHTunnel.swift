@@ -138,7 +138,7 @@ final class EphemeralSSHTunnel {
             process = ssh
         }
 
-        for _ in 0..<80 {
+        for _ in 0..<120 {
             if await endpointIsReady(configuration) { return }
             if let process, !process.isRunning {
                 let status = process.terminationStatus
@@ -181,7 +181,7 @@ final class EphemeralSSHTunnel {
         var values = [
             "-N", "-T",
             "-o", "BatchMode=yes",
-            "-o", "ConnectTimeout=10",
+            "-o", "ConnectTimeout=15",
             "-o", "ConnectionAttempts=1",
             "-o", "ExitOnForwardFailure=yes",
             "-o", "StrictHostKeyChecking=accept-new",

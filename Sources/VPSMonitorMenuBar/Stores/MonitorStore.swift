@@ -409,6 +409,12 @@ final class MonitorStore: ObservableObject {
         migratePreferenceIDsToCurrentInstances()
         lastRefreshAt = .now
         persistCache()
+
+        if nextErrors.isEmpty, liveRefreshError != nil, !isRefreshingAliyun {
+            Task { @MainActor [weak self] in
+                await self?.refreshAliyunLive()
+            }
+        }
     }
 
     func refreshAll() async {
@@ -458,9 +464,17 @@ final class MonitorStore: ObservableObject {
         var initialResults: [LiveFetchResult] = []
         do {
             acquiredTunnel = try await sshTunnel.acquireIfNeeded(for: tunnelSources)
+        } catch is CancellationError {
+            return
         } catch {
-            initialResults = tunnelSources.map {
-                .failure($0.name, "临时 SSH 连接失败：\(error.localizedDescription)")
+            try? await Task.sleep(for: .seconds(1.5))
+            if Task.isCancelled { return }
+            do {
+                acquiredTunnel = try await sshTunnel.acquireIfNeeded(for: tunnelSources)
+            } catch {
+                initialResults = tunnelSources.map {
+                    .failure($0.name, "临时 SSH 连接失败：\(error.localizedDescription)")
+                }
             }
         }
         defer { sshTunnel.release(acquiredTunnel) }
