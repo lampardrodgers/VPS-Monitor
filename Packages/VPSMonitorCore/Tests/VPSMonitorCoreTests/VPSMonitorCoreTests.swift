@@ -113,6 +113,20 @@ struct VPSMonitorCoreTests {
 
         let custom = snapshot.sortedItems(mode: .customOrder)
         #expect(custom.map(\.displayName) == ["BandwagonHost", "1313SanJose", "66ATT"])
+
+        let multiOnly = snapshot.sortedItems(
+            mode: .highestTraffic,
+            selectedIDs: ["placeholder-3", "placeholder-2"],
+            onlyShowSelected: true
+        )
+        #expect(multiOnly.map(\.displayName) == ["66ATT", "1313SanJose"])
+
+        let multiFill = snapshot.sortedItems(
+            mode: .highestTraffic,
+            selectedIDs: ["placeholder-3"],
+            onlyShowSelected: false
+        )
+        #expect(multiFill.map(\.displayName) == ["66ATT", "BandwagonHost", "1313SanJose"])
     }
 
     @Test("APIClient attaches Bearer Token and falls back when /api/v1/widget returns 404")

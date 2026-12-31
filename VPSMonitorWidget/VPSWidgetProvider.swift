@@ -6,7 +6,8 @@ struct VPSWidgetEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot
     let sortMode: WidgetSortMode
-    let pinnedID: String?
+    let selectedIDs: [String]
+    let onlyShowSelected: Bool
     let isConfigured: Bool
     let isOfflineFallback: Bool
 }
@@ -17,7 +18,8 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
             date: .now,
             snapshot: .placeholder,
             sortMode: .highestTraffic,
-            pinnedID: nil,
+            selectedIDs: [],
+            onlyShowSelected: false,
             isConfigured: true,
             isOfflineFallback: false
         )
@@ -28,11 +30,13 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
             return placeholder(in: context)
         }
         let cached = WidgetSnapshotCache.load() ?? .placeholder
+        let selectedIDs = configuration.selectedInstances?.map(\.id) ?? []
         return VPSWidgetEntry(
             date: .now,
             snapshot: cached,
             sortMode: configuration.sortMode.coreMode,
-            pinnedID: configuration.pinnedInstance?.id,
+            selectedIDs: selectedIDs,
+            onlyShowSelected: configuration.onlyShowSelected,
             isConfigured: !loadEnabledSources().isEmpty || WidgetSnapshotCache.load() != nil,
             isOfflineFallback: false
         )
@@ -42,6 +46,7 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
         let now = Date.now
         let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         let sources = loadEnabledSources()
+        let selectedIDs = configuration.selectedInstances?.map(\.id) ?? []
 
         if sources.isEmpty {
             let cached = WidgetSnapshotCache.load()
@@ -49,7 +54,8 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
                 date: now,
                 snapshot: cached ?? .placeholder,
                 sortMode: configuration.sortMode.coreMode,
-                pinnedID: configuration.pinnedInstance?.id,
+                selectedIDs: selectedIDs,
+                onlyShowSelected: configuration.onlyShowSelected,
                 isConfigured: cached != nil,
                 isOfflineFallback: false
             )
@@ -62,7 +68,8 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
                 date: now,
                 snapshot: fresh,
                 sortMode: configuration.sortMode.coreMode,
-                pinnedID: configuration.pinnedInstance?.id,
+                selectedIDs: selectedIDs,
+                onlyShowSelected: configuration.onlyShowSelected,
                 isConfigured: true,
                 isOfflineFallback: false
             )
@@ -74,7 +81,8 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
             date: now,
             snapshot: fallback,
             sortMode: configuration.sortMode.coreMode,
-            pinnedID: configuration.pinnedInstance?.id,
+            selectedIDs: selectedIDs,
+            onlyShowSelected: configuration.onlyShowSelected,
             isConfigured: true,
             isOfflineFallback: true
         )

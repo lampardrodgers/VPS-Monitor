@@ -91,6 +91,12 @@ struct SettingsView: View {
 
     private var widgetSection: some View {
         Section {
+            NavigationLink {
+                WidgetPreviewView(store: store)
+            } label: {
+                Label("预览桌面与锁屏小组件", systemImage: "rectangle.3.group")
+            }
+
             Picker("小组件默认排序", selection: $store.widgetDefaultSort) {
                 ForEach(WidgetSortMode.allCases, id: \.self) { mode in
                     Text(mode.title).tag(mode)

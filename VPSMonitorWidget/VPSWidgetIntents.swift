@@ -44,7 +44,7 @@ struct WidgetInstanceEntity: AppEntity {
 struct WidgetInstanceEntityQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [WidgetInstanceEntity] {
         let all = cachedEntities()
-        return all.filter { identifiers.contains($0.id) }
+        return identifiers.compactMap { id in all.first(where: { $0.id == id }) }
     }
 
     func suggestedEntities() async throws -> [WidgetInstanceEntity] {
@@ -70,22 +70,31 @@ struct WidgetInstanceEntityQuery: EntityQuery {
 struct VPSWidgetConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "VPS Monitor 小组件设置" }
     static var description: IntentDescription {
-        IntentDescription("自定义排序方式或指定优先展示的 VPS 节点。")
+        IntentDescription("可自由选定具体要展示的 VPS 节点（支持多选），或按流量占比 / 自定义顺序自动排序。")
     }
 
-    @Parameter(title: "排序方式", default: .highestTraffic)
+    @Parameter(title: "指定展示的 VPS")
+    var selectedInstances: [WidgetInstanceEntity]?
+
+    @Parameter(title: "仅显示指定节点", default: true)
+    var onlyShowSelected: Bool
+
+    @Parameter(title: "未指定时的排序", default: .highestTraffic)
     var sortMode: WidgetSortAppEnum
 
-    @Parameter(title: "优先展示节点")
-    var pinnedInstance: WidgetInstanceEntity?
-
     init() {
+        self.selectedInstances = nil
+        self.onlyShowSelected = true
         self.sortMode = .highestTraffic
-        self.pinnedInstance = nil
     }
 
-    init(sortMode: WidgetSortAppEnum, pinnedInstance: WidgetInstanceEntity? = nil) {
+    init(
+        selectedInstances: [WidgetInstanceEntity]? = nil,
+        onlyShowSelected: Bool = true,
+        sortMode: WidgetSortAppEnum = .highestTraffic
+    ) {
+        self.selectedInstances = selectedInstances
+        self.onlyShowSelected = onlyShowSelected
         self.sortMode = sortMode
-        self.pinnedInstance = pinnedInstance
     }
 }

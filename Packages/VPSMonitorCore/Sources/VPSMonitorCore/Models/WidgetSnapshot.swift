@@ -114,13 +114,21 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         return min(100, max(0, trafficUsedBytes / trafficTotalBytes * 100))
     }
 
-    public func sortedItems(mode: WidgetSortMode, pinnedID: String? = nil) -> [WidgetInstanceItem] {
-        var ordered: [WidgetInstanceItem]
+    /// Resolves the ordered list of VPS instances to render in a widget.
+    /// - When `selectedIDs` is non-empty:
+    ///   - If `onlyShowSelected` is `true`, returns ONLY those selected instances in selection order.
+    ///   - If `onlyShowSelected` is `false`, places selected instances first and fills the rest using `mode`.
+    public func sortedItems(
+        mode: WidgetSortMode,
+        selectedIDs: [String] = [],
+        onlyShowSelected: Bool = false
+    ) -> [WidgetInstanceItem] {
+        let baseOrdered: [WidgetInstanceItem]
         switch mode {
         case .customOrder:
-            ordered = items
+            baseOrdered = items
         case .highestTraffic:
-            ordered = items.sorted { lhs, rhs in
+            baseOrdered = items.sorted { lhs, rhs in
                 let lp = lhs.trafficPercent ?? -1
                 let rp = rhs.trafficPercent ?? -1
                 if lp != rp { return lp > rp }
@@ -130,12 +138,30 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
                 return lhs.displayName.localizedStandardCompare(rhs.displayName) == .orderedAscending
             }
         }
-        if let pinnedID, !pinnedID.isEmpty,
-           let index = ordered.firstIndex(where: { $0.id == pinnedID || $0.instanceKey == pinnedID }) {
-            let item = ordered.remove(at: index)
-            ordered.insert(item, at: 0)
+
+        let cleanedIDs = selectedIDs.filter { !$0.isEmpty }
+        guard !cleanedIDs.isEmpty else {
+            return baseOrdered
         }
-        return ordered
+
+        var chosen: [WidgetInstanceItem] = []
+        var chosenIDSet: Set<String> = []
+        for targetID in cleanedIDs {
+            if let match = items.first(where: { $0.id == targetID || $0.instanceKey == targetID }),
+               chosenIDSet.insert(match.id).inserted {
+                chosen.append(match)
+            }
+        }
+
+        if onlyShowSelected, !chosen.isEmpty {
+            return chosen
+        }
+        let remainder = baseOrdered.filter { !chosenIDSet.contains($0.id) }
+        return chosen + remainder
+    }
+
+    public func sortedItems(mode: WidgetSortMode, pinnedID: String?) -> [WidgetInstanceItem] {
+        sortedItems(mode: mode, selectedIDs: pinnedID.map { [$0] } ?? [], onlyShowSelected: false)
     }
 
     public static let placeholder = WidgetSnapshot(
