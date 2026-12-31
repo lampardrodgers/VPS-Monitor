@@ -25,6 +25,29 @@ enum WidgetSortAppEnum: String, AppEnum {
     }
 }
 
+enum WidgetHeaderTrafficAppEnum: String, AppEnum {
+    case allVPS
+    case displayedVPS
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation {
+        TypeDisplayRepresentation(name: "右上角流量统计")
+    }
+
+    static var caseDisplayRepresentations: [WidgetHeaderTrafficAppEnum: DisplayRepresentation] {
+        [
+            .allVPS: DisplayRepresentation(title: "全部 VPS 总流量"),
+            .displayedVPS: DisplayRepresentation(title: "当前展示 VPS 流量")
+        ]
+    }
+
+    var coreScope: WidgetHeaderTrafficScope {
+        switch self {
+        case .allVPS: .allVPS
+        case .displayedVPS: .displayedVPS
+        }
+    }
+}
+
 struct WidgetInstanceEntity: AppEntity {
     let id: String
     let displayName: String
@@ -70,7 +93,7 @@ struct WidgetInstanceEntityQuery: EntityQuery {
 struct VPSWidgetConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "VPS Monitor 小组件设置" }
     static var description: IntentDescription {
-        IntentDescription("可自由选定具体要展示的 VPS 节点（支持多选），或按流量占比 / 自定义顺序自动排序。")
+        IntentDescription("可自由选定具体要展示的 VPS 节点（支持多选），并选择右上角统计全部流量或展示节点流量。")
     }
 
     @Parameter(title: "指定展示的 VPS")
@@ -79,22 +102,28 @@ struct VPSWidgetConfigurationIntent: WidgetConfigurationIntent {
     @Parameter(title: "仅显示指定节点", default: true)
     var onlyShowSelected: Bool
 
+    @Parameter(title: "右上角流量统计", default: .allVPS)
+    var headerTrafficScope: WidgetHeaderTrafficAppEnum
+
     @Parameter(title: "未指定时的排序", default: .highestTraffic)
     var sortMode: WidgetSortAppEnum
 
     init() {
         self.selectedInstances = nil
         self.onlyShowSelected = true
+        self.headerTrafficScope = .allVPS
         self.sortMode = .highestTraffic
     }
 
     init(
         selectedInstances: [WidgetInstanceEntity]? = nil,
         onlyShowSelected: Bool = true,
+        headerTrafficScope: WidgetHeaderTrafficAppEnum = .allVPS,
         sortMode: WidgetSortAppEnum = .highestTraffic
     ) {
         self.selectedInstances = selectedInstances
         self.onlyShowSelected = onlyShowSelected
+        self.headerTrafficScope = headerTrafficScope
         self.sortMode = sortMode
     }
 }

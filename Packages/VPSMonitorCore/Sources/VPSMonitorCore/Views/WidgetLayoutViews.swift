@@ -15,6 +15,7 @@ public struct VPSWidgetContentView: View {
     public let sortMode: WidgetSortMode
     public let selectedIDs: [String]
     public let onlyShowSelected: Bool
+    public let headerTrafficScope: WidgetHeaderTrafficScope
     public let isConfigured: Bool
     public let isOfflineFallback: Bool
     public let style: LayoutStyle
@@ -24,6 +25,7 @@ public struct VPSWidgetContentView: View {
         sortMode: WidgetSortMode,
         selectedIDs: [String] = [],
         onlyShowSelected: Bool = false,
+        headerTrafficScope: WidgetHeaderTrafficScope = .allVPS,
         isConfigured: Bool = true,
         isOfflineFallback: Bool = false,
         style: LayoutStyle
@@ -32,6 +34,7 @@ public struct VPSWidgetContentView: View {
         self.sortMode = sortMode
         self.selectedIDs = selectedIDs
         self.onlyShowSelected = onlyShowSelected
+        self.headerTrafficScope = headerTrafficScope
         self.isConfigured = isConfigured
         self.isOfflineFallback = isOfflineFallback
         self.style = style
@@ -78,37 +81,42 @@ public struct VPSWidgetContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    // MARK: - Small Widget (Dense: Summary + Top 2 VPS, or Focused Single VPS)
+    // MARK: - Small Widget (Top Header with Used/Total + 3 Compact VPS Rows, or Single Focus)
 
     private var smallWidget: some View {
-        let items = Array(orderedItems.prefix(2))
+        let items = Array(orderedItems.prefix(3))
         let isSingleFocus = onlyShowSelected && items.count == 1
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 Circle()
                     .fill(snapshot.instancesOnline == snapshot.instancesTotal ? Color.green : Color.orange)
-                    .frame(width: 7, height: 7)
+                    .frame(width: 6.5, height: 6.5)
                 Text("\(snapshot.instancesOnline)/\(snapshot.instancesTotal)")
-                    .font(.caption.weight(.bold).monospacedDigit())
-                Spacer(minLength: 2)
-                Text(isOfflineFallback ? "缓存" : VPSFormat.bytes(snapshot.trafficUsedBytes))
-                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                    .lineLimit(1)
+                Spacer(minLength: 3)
+                Text(isOfflineFallback ? "缓存" : headerTrafficText(for: items, compact: true))
+                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
 
             Divider()
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
 
             if isSingleFocus, let item = items.first {
                 smallSingleFocusView(item)
             } else {
-                VStack(spacing: 8) {
-                    ForEach(items) { item in
+                VStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         smallItemRow(item)
+                        if index < items.count - 1 {
+                            Spacer(minLength: 3)
+                        }
                     }
                 }
-                .frame(maxHeight: .infinity, alignment: .center)
+                .frame(maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -138,12 +146,10 @@ public struct VPSWidgetContentView: View {
 
             Spacer(minLength: 0)
 
-            if let used = item.trafficUsedBytes, let total = item.trafficTotalBytes, total > 0 {
-                Text("\(VPSFormat.bytes(used)) / \(VPSFormat.bytes(total))")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            Text(quotaShortText(item, compact: false))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             if let reset = item.trafficResetAt {
                 Text("重置 \(reset.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
                     .font(.caption2)
@@ -154,41 +160,39 @@ public struct VPSWidgetContentView: View {
     }
 
     private func smallItemRow(_ item: WidgetInstanceItem) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 3) {
                 if !item.flag.isEmpty {
-                    Text(item.flag).font(.caption2)
+                    Text(item.flag)
+                        .font(.system(size: 10.5))
                 }
                 Text(item.displayName)
-                    .font(.caption.weight(.semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                    .minimumScaleFactor(0.8)
                 Spacer(minLength: 2)
                 Text(item.trafficUnlimited ? "∞" : VPSFormat.percent(item.trafficPercent))
-                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .font(.system(size: 10.5, weight: .bold).monospacedDigit())
                     .foregroundStyle(item.trafficUnlimited ? .blue : VPSFormat.trafficColor(percent: item.trafficPercent))
             }
             VPSWidgetProgressBar(
                 progress: item.trafficUnlimited ? 1 : (item.trafficPercent ?? 0) / 100,
                 color: item.trafficUnlimited ? .blue : VPSFormat.trafficColor(percent: item.trafficPercent),
-                height: 4.5
+                height: 3.5
             )
-            HStack(spacing: 4) {
-                Text(quotaShortText(item))
-                    .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
+            Text(quotaShortText(item, compact: true))
+                .font(.system(size: 9).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
-    // MARK: - Medium Widget (Compact 4 Rows Filling Full Height)
+    // MARK: - Medium Widget (4 Rows Filling Full Height)
 
     private var mediumWidget: some View {
         let items = Array(orderedItems.prefix(4))
         return VStack(alignment: .leading, spacing: 0) {
-            widgetHeader
+            widgetHeader(for: items)
             Divider()
                 .padding(.vertical, 5)
             VStack(spacing: 0) {
@@ -204,12 +208,12 @@ public struct VPSWidgetContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    // MARK: - Large Widget (Full 8 Rows Evenly Distributed + Footer)
+    // MARK: - Large Widget (8 Rows Evenly Distributed + Footer)
 
     private var largeWidget: some View {
         let items = Array(orderedItems.prefix(8))
         return VStack(alignment: .leading, spacing: 0) {
-            widgetHeader
+            widgetHeader(for: items)
             Divider()
                 .padding(.vertical, 6)
             VStack(spacing: 0) {
@@ -278,7 +282,7 @@ public struct VPSWidgetContentView: View {
 
     // MARK: - Subviews
 
-    private var widgetHeader: some View {
+    private func widgetHeader(for displayedItems: [WidgetInstanceItem]) -> some View {
         HStack(spacing: 6) {
             Circle()
                 .fill(snapshot.instancesOnline == snapshot.instancesTotal ? Color.green : Color.orange)
@@ -286,14 +290,35 @@ public struct VPSWidgetContentView: View {
             Text("在线 \(snapshot.instancesOnline)/\(snapshot.instancesTotal)")
                 .font(.caption.weight(.bold).monospacedDigit())
             Spacer()
-            Text(
-                snapshot.trafficTotalBytes > 0
-                    ? "\(VPSFormat.bytes(snapshot.trafficUsedBytes)) / \(VPSFormat.bytes(snapshot.trafficTotalBytes))"
-                    : VPSFormat.bytes(snapshot.trafficUsedBytes)
-            )
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
+            Text(headerTrafficText(for: displayedItems, compact: false))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+    }
+
+    private func headerTrafficText(for displayedItems: [WidgetInstanceItem], compact: Bool) -> String {
+        let used: Double
+        let total: Double
+        switch headerTrafficScope {
+        case .allVPS:
+            used = snapshot.trafficUsedBytes
+            total = snapshot.trafficTotalBytes
+        case .displayedVPS:
+            used = displayedItems.reduce(0.0) { $0 + ($1.trafficUsedBytes ?? 0) }
+            total = displayedItems.reduce(0.0) { $0 + ($1.trafficTotalBytes ?? 0) }
+        }
+        if compact {
+            if total > 0 {
+                return "\(VPSFormat.compactBytes(used))/\(VPSFormat.compactBytes(total))"
+            }
+            return VPSFormat.compactBytes(used)
+        } else {
+            if total > 0 {
+                return "\(VPSFormat.bytes(used)) / \(VPSFormat.bytes(total))"
+            }
+            return VPSFormat.bytes(used)
         }
     }
 
@@ -312,7 +337,7 @@ public struct VPSWidgetContentView: View {
                     .minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
                 if showQuotaText {
-                    Text(quotaShortText(item))
+                    Text(quotaShortText(item, compact: false))
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -335,15 +360,17 @@ public struct VPSWidgetContentView: View {
         }
     }
 
-    private func quotaShortText(_ item: WidgetInstanceItem) -> String {
+    private func quotaShortText(_ item: WidgetInstanceItem, compact: Bool) -> String {
         if item.trafficUnlimited {
             return "无限流量"
         }
         if let used = item.trafficUsedBytes, let total = item.trafficTotalBytes, total > 0 {
-            return "\(VPSFormat.bytes(used))/\(VPSFormat.bytes(total))"
+            return compact
+                ? "\(VPSFormat.compactBytes(used))/\(VPSFormat.compactBytes(total))"
+                : "\(VPSFormat.bytes(used))/\(VPSFormat.bytes(total))"
         }
         if let used = item.trafficUsedBytes {
-            return "已用 \(VPSFormat.bytes(used))"
+            return compact ? "已用 \(VPSFormat.compactBytes(used))" : "已用 \(VPSFormat.bytes(used))"
         }
         return "暂无流量数据"
     }

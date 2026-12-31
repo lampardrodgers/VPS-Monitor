@@ -4,6 +4,7 @@ import VPSMonitorCore
 struct WidgetPreviewView: View {
     @ObservedObject var store: IOSMonitorStore
     @State private var sortMode: WidgetSortMode = .highestTraffic
+    @State private var headerTrafficScope: WidgetHeaderTrafficScope = .allVPS
     @State private var selectedIDs: [String] = []
     @State private var onlyShowSelected = true
     @State private var isShowingPicker = false
@@ -20,16 +21,17 @@ struct WidgetPreviewView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(onlyShowSelected && selectedIDs.count == 1
                          ? "小号（Small · 单节点专注）& 锁屏小组件"
-                         : "小号（Small · Top 2）& 锁屏小组件")
+                         : "小号（Small · 最多 3 台）& 锁屏小组件")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     HStack(alignment: .top, spacing: 14) {
-                        widgetCard(width: 164, height: 164) {
+                        widgetCard(width: 164, height: 164, padding: 11) {
                             VPSWidgetContentView(
                                 snapshot: liveSnapshot,
                                 sortMode: sortMode,
                                 selectedIDs: selectedIDs,
                                 onlyShowSelected: onlyShowSelected,
+                                headerTrafficScope: headerTrafficScope,
                                 isConfigured: true,
                                 style: .small
                             )
@@ -41,6 +43,7 @@ struct WidgetPreviewView: View {
                                 sortMode: sortMode,
                                 selectedIDs: selectedIDs,
                                 onlyShowSelected: onlyShowSelected,
+                                headerTrafficScope: headerTrafficScope,
                                 isConfigured: true,
                                 style: .circular
                             )
@@ -53,6 +56,7 @@ struct WidgetPreviewView: View {
                                 sortMode: sortMode,
                                 selectedIDs: selectedIDs,
                                 onlyShowSelected: onlyShowSelected,
+                                headerTrafficScope: headerTrafficScope,
                                 isConfigured: true,
                                 style: .rectangular
                             )
@@ -74,6 +78,7 @@ struct WidgetPreviewView: View {
                             sortMode: sortMode,
                             selectedIDs: selectedIDs,
                             onlyShowSelected: onlyShowSelected,
+                            headerTrafficScope: headerTrafficScope,
                             isConfigured: true,
                             style: .medium
                         )
@@ -90,6 +95,7 @@ struct WidgetPreviewView: View {
                             sortMode: sortMode,
                             selectedIDs: selectedIDs,
                             onlyShowSelected: onlyShowSelected,
+                            headerTrafficScope: headerTrafficScope,
                             isConfigured: true,
                             style: .large
                         )
@@ -117,6 +123,13 @@ struct WidgetPreviewView: View {
             Picker("排序方式", selection: $sortMode) {
                 ForEach(WidgetSortMode.allCases, id: \.self) { mode in
                     Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Picker("右上角流量统计", selection: $headerTrafficScope) {
+                ForEach(WidgetHeaderTrafficScope.allCases, id: \.self) { scope in
+                    Text(scope.shortTitle).tag(scope)
                 }
             }
             .pickerStyle(.segmented)
@@ -149,7 +162,7 @@ struct WidgetPreviewView: View {
                 Toggle("仅显示指定节点（关闭则其余按排序补齐）", isOn: $onlyShowSelected)
                     .font(.caption)
             } else {
-                Text("添加到桌面后，长按任意小组件点「编辑小组件」即可独立多选它要展示的 VPS。")
+                Text("添加到桌面后，长按任意小组件点「编辑小组件」即可独立多选 VPS，并切换右上角显示全部总流量或仅统计展示中的节点流量。")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -161,10 +174,11 @@ struct WidgetPreviewView: View {
     private func widgetCard<Content: View>(
         width: CGFloat?,
         height: CGFloat,
+        padding: CGFloat = 13,
         @ViewBuilder content: () -> Content
     ) -> some View {
         content()
-            .padding(13)
+            .padding(padding)
             .frame(maxWidth: width ?? .infinity)
             .frame(width: width, height: height)
             .background(

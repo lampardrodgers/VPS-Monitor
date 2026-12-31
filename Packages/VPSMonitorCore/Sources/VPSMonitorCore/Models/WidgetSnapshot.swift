@@ -12,6 +12,25 @@ public enum WidgetSortMode: String, Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
+public enum WidgetHeaderTrafficScope: String, Codable, CaseIterable, Hashable, Sendable {
+    case allVPS
+    case displayedVPS
+
+    public var title: String {
+        switch self {
+        case .allVPS: "全部 VPS 总流量"
+        case .displayedVPS: "当前展示 VPS 流量"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .allVPS: "全部总流量"
+        case .displayedVPS: "展示节点流量"
+        }
+    }
+}
+
 public struct WidgetInstanceItem: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let provider: String

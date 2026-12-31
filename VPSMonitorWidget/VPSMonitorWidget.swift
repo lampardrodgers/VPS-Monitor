@@ -43,6 +43,7 @@ struct VPSMonitorWidgetEntryView: View {
             sortMode: entry.sortMode,
             selectedIDs: entry.selectedIDs,
             onlyShowSelected: entry.onlyShowSelected,
+            headerTrafficScope: entry.headerTrafficScope,
             isConfigured: entry.isConfigured,
             isOfflineFallback: entry.isOfflineFallback,
             style: layoutStyle

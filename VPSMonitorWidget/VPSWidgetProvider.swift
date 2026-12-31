@@ -8,6 +8,7 @@ struct VPSWidgetEntry: TimelineEntry {
     let sortMode: WidgetSortMode
     let selectedIDs: [String]
     let onlyShowSelected: Bool
+    let headerTrafficScope: WidgetHeaderTrafficScope
     let isConfigured: Bool
     let isOfflineFallback: Bool
 }
@@ -20,6 +21,7 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
             sortMode: .highestTraffic,
             selectedIDs: [],
             onlyShowSelected: false,
+            headerTrafficScope: .allVPS,
             isConfigured: true,
             isOfflineFallback: false
         )
@@ -37,6 +39,7 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
             sortMode: configuration.sortMode.coreMode,
             selectedIDs: selectedIDs,
             onlyShowSelected: configuration.onlyShowSelected,
+            headerTrafficScope: configuration.headerTrafficScope.coreScope,
             isConfigured: !loadEnabledSources().isEmpty || WidgetSnapshotCache.load() != nil,
             isOfflineFallback: false
         )
@@ -47,6 +50,7 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
         let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         let sources = loadEnabledSources()
         let selectedIDs = configuration.selectedInstances?.map(\.id) ?? []
+        let scope = configuration.headerTrafficScope.coreScope
 
         if sources.isEmpty {
             let cached = WidgetSnapshotCache.load()
@@ -56,6 +60,7 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
                 sortMode: configuration.sortMode.coreMode,
                 selectedIDs: selectedIDs,
                 onlyShowSelected: configuration.onlyShowSelected,
+                headerTrafficScope: scope,
                 isConfigured: cached != nil,
                 isOfflineFallback: false
             )
@@ -70,6 +75,7 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
                 sortMode: configuration.sortMode.coreMode,
                 selectedIDs: selectedIDs,
                 onlyShowSelected: configuration.onlyShowSelected,
+                headerTrafficScope: scope,
                 isConfigured: true,
                 isOfflineFallback: false
             )
@@ -83,6 +89,7 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
             sortMode: configuration.sortMode.coreMode,
             selectedIDs: selectedIDs,
             onlyShowSelected: configuration.onlyShowSelected,
+            headerTrafficScope: scope,
             isConfigured: true,
             isOfflineFallback: true
         )

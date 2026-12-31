@@ -18,6 +18,21 @@ public enum VPSFormat {
         return "\(bytes < 0 ? "-" : "")\(value.formatted(.number.precision(.fractionLength(digits)))) \(units[index])"
     }
 
+    /// Ultra-compact byte formatter for tight spaces like Small widget headers (e.g. "1.46T", "787G").
+    public static func compactBytes(_ bytes: Double?) -> String {
+        guard let bytes, bytes.isFinite else { return empty }
+        if bytes == 0 { return "0B" }
+        let units = ["B", "K", "M", "G", "T", "P"]
+        var value = abs(bytes)
+        var index = 0
+        while value >= 1024, index < units.count - 1 {
+            value /= 1024
+            index += 1
+        }
+        let digits = value >= 100 ? 0 : value >= 10 ? 1 : 2
+        return "\(bytes < 0 ? "-" : "")\(value.formatted(.number.precision(.fractionLength(digits))))\(units[index])"
+    }
+
     public static func bitrate(_ bits: Double?) -> String {
         guard let bits, bits.isFinite else { return empty }
         if bits == 0 { return "0 bps" }
