@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## api-v0.4.7 - 2026-12-31
+
+- Added Bark traffic threshold notifications (`notifications.bark`) with configurable percentage tiers (default `50%`, `90%`, `100%`), `timeSensitive` priority for high-usage/exhausted alerts, and optional per-instance display aliases.
+- Added SQLite `alert_state` persistence for per-billing-cycle deduplication, automatic state reset on new billing cycles or counter drops, and automatic retry on failed deliveries.
+- Added the `vpsmonitor test-notify` CLI command to verify Bark notification delivery.
+
 ## api-v0.4.6 - 2026-12-30
 
 - Fixed a read-only SQLite connection file descriptor leak in `vpsmonitor.api` by explicitly closing connections via `@contextmanager`, preventing `OSError: [Errno 24] Too many open files` after long uptime.

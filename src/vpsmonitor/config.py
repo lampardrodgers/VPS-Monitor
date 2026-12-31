@@ -24,6 +24,11 @@ class AppConfig:
     poll_interval_seconds: int
     timeout_seconds: float
     providers: dict[str, Any]
+    notifications: dict[str, Any] = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.notifications is None:
+            self.notifications = {}
 
 
 def config_home() -> Path:
@@ -93,6 +98,9 @@ def load_config(path: str | Path) -> AppConfig:
     providers = raw.get("providers") or {}
     if not isinstance(providers, dict):
         raise ConfigError("providers 必须是对象")
+    notifications = raw.get("notifications") or {}
+    if not isinstance(notifications, dict):
+        raise ConfigError("notifications 必须是对象")
     return AppConfig(
         path=config_path,
         database_path=database_path,
@@ -101,4 +109,5 @@ def load_config(path: str | Path) -> AppConfig:
         poll_interval_seconds=max(30, int(poll.get("interval_seconds", 60))),
         timeout_seconds=max(1.0, float(poll.get("timeout_seconds", 20))),
         providers=providers,
+        notifications=notifications,
     )

@@ -18,6 +18,7 @@ from .collectors.base import Collector, ProviderError
 from .config import AppConfig, ConfigError
 from .db import Database
 from .models import CollectorResult, utc_now
+from .notifications import evaluate_traffic_alerts
 
 
 COLLECTORS: dict[str, type[Collector]] = {
@@ -79,6 +80,7 @@ def collect_once(
         results.append(result)
     if results:
         database.prune_history(reference_at=max(item.finished_at for item in results))
+        evaluate_traffic_alerts(config, database, results)
     return results
 
 

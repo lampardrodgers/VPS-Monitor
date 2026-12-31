@@ -64,6 +64,17 @@ CREATE TABLE IF NOT EXISTS runtime_settings (
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS alert_state (
+    provider TEXT NOT NULL,
+    instance_key TEXT NOT NULL,
+    rule_key TEXT NOT NULL,
+    last_level REAL NOT NULL,
+    last_used_bytes INTEGER,
+    reset_marker TEXT,
+    notified_at TEXT NOT NULL,
+    PRIMARY KEY (provider, instance_key, rule_key)
+);
 """
 
 MIN_RETENTION_DAYS = 1
@@ -317,6 +328,72 @@ class Database:
             """
         ).fetchall()
         return [dict(row) for row in rows]
+
+    def get_alert_state(
+        self,
+        provider: str,
+        instance_key: str,
+        rule_key: str,
+    ) -> dict[str, Any] | None:
+        row = self.connection.execute(
+            """
+            SELECT provider, instance_key, rule_key, last_level,
+                   last_used_bytes, reset_marker, notified_at
+            FROM alert_state
+            WHERE provider = ? AND instance_key = ? AND rule_key = ?
+            """,
+            (provider, instance_key, rule_key),
+        ).fetchone()
+        return dict(row) if row is not None else None
+
+    def set_alert_state(
+        self,
+        provider: str,
+        instance_key: str,
+        rule_key: str,
+        *,
+        last_level: float,
+        last_used_bytes: int | None,
+        reset_marker: str | None,
+        notified_at: str,
+    ) -> None:
+        with self.connection:
+            self.connection.execute(
+                """
+                INSERT INTO alert_state
+                    (provider, instance_key, rule_key, last_level, last_used_bytes, reset_marker, notified_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(provider, instance_key, rule_key) DO UPDATE SET
+                    last_level = excluded.last_level,
+                    last_used_bytes = excluded.last_used_bytes,
+                    reset_marker = excluded.reset_marker,
+                    notified_at = excluded.notified_at
+                """,
+                (
+                    provider,
+                    instance_key,
+                    rule_key,
+                    last_level,
+                    last_used_bytes,
+                    reset_marker,
+                    notified_at,
+                ),
+            )
+
+    def clear_alert_state(
+        self,
+        provider: str,
+        instance_key: str,
+        rule_key: str,
+    ) -> None:
+        with self.connection:
+            self.connection.execute(
+                """
+                DELETE FROM alert_state
+                WHERE provider = ? AND instance_key = ? AND rule_key = ?
+                """,
+                (provider, instance_key, rule_key),
+            )
 
     @staticmethod
     def _decode(row: sqlite3.Row) -> dict[str, Any]:

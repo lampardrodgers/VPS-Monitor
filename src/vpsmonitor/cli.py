@@ -11,6 +11,7 @@ from dotenv import load_dotenv, set_key
 
 from .config import ConfigError, default_config_path, load_config, secret_env_path
 from .db import Database
+from .notifications import send_test_notification
 from .runner import COLLECTORS, collect_once, enabled_provider_names, run_forever
 
 
@@ -44,6 +45,7 @@ def parser() -> argparse.ArgumentParser:
     export = commands.add_parser("export-json", help="导出最新数据为 JSON")
     export.add_argument("--output", default="-", help="输出文件，- 表示标准输出")
     commands.add_parser("doctor", help="检查配置和本地数据库")
+    commands.add_parser("test-notify", help="发送一条 Bark 测试通知")
     commands.add_parser("setup-secrets", help="隐藏输入 API 凭据并写入源码目录外的 secrets.env")
     return root
 
@@ -92,6 +94,10 @@ def main(argv: list[str] | None = None) -> int:
                 for run in db.recent_runs():
                     state = "OK" if run["ok"] else f"失败：{run['error']}"
                     print(f"最近运行 {run['provider']}: {state} @ {run['finished_at']}")
+                return 0
+            if args.command == "test-notify":
+                send_test_notification(config)
+                print("Bark 测试通知已发送。")
                 return 0
         finally:
             db.close()

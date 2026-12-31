@@ -16,6 +16,18 @@ poll:
   interval_seconds: 300
   timeout_seconds: 20
 
+notifications:
+  bark:
+    enabled: false
+    base_url: https://api.day.app
+    device_key:
+      env: VPSMON_BARK_KEY
+    group: VPS Monitor
+    # 流量达到以下百分比时分别推送一次（同一计费周期不重复提醒）
+    traffic_thresholds: [50, 90, 100]
+    # 可选：为无自定义主机名的实例设置提醒显示名
+    aliases: {}
+
 providers:
   racknerd:
     enabled: false
