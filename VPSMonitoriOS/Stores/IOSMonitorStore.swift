@@ -151,11 +151,19 @@ final class IOSMonitorStore: ObservableObject {
     // MARK: - Computed Summaries
 
     var enabledSources: [MonitorSource] {
+        #if targetEnvironment(simulator)
+        sources.filter(\.isEnabled)
+        #else
         sources.filter { $0.isEnabled && !$0.isLoopback }
+        #endif
     }
 
     var hasConfiguredService: Bool {
+        #if targetEnvironment(simulator)
+        !sources.isEmpty
+        #else
         !sources.filter({ !$0.isLoopback }).isEmpty
+        #endif
     }
 
     var totalCount: Int { instances.count }

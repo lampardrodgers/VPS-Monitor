@@ -87,7 +87,11 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
               let decoded = try? JSONDecoder.vpsMonitor.decode([MonitorSource].self, from: data) else {
             return []
         }
+        #if targetEnvironment(simulator)
+        return decoded.filter(\.isEnabled)
+        #else
         return decoded.filter { $0.isEnabled && !$0.isLoopback }
+        #endif
     }
 
     private func fetchFreshSnapshot(from sources: [MonitorSource]) async -> WidgetSnapshot? {
