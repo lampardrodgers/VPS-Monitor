@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+Packages/VPSMonitorCore/.build/
+Packages/VPSMonitorCore/.swiftpm/
+DerivedData/
+*.xcuserdata/
+xcuserdata/
+*.xcarchive
+*.ipa
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*

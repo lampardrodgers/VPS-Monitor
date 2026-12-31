@@ -1,0 +1,212 @@
+import Foundation
+
+public enum WidgetSortMode: String, Codable, CaseIterable, Hashable, Sendable {
+    case highestTraffic
+    case customOrder
+
+    public var title: String {
+        switch self {
+        case .highestTraffic: "流量占比最高"
+        case .customOrder: "App 自定义顺序"
+        }
+    }
+}
+
+public struct WidgetInstanceItem: Codable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let provider: String
+    public let instanceKey: String
+    public let displayName: String
+    public let providerDisplayName: String
+    public let countryCode: String?
+    public let state: ServerState
+    public let trafficUsedBytes: Double?
+    public let trafficTotalBytes: Double?
+    public let trafficUnlimited: Bool
+    public let trafficResetAt: Date?
+    public let cpuPercent: Double?
+    public let memoryPercent: Double?
+    public let observedAt: Date?
+
+    public init(
+        id: String,
+        provider: String,
+        instanceKey: String,
+        displayName: String,
+        providerDisplayName: String,
+        countryCode: String? = nil,
+        state: ServerState,
+        trafficUsedBytes: Double? = nil,
+        trafficTotalBytes: Double? = nil,
+        trafficUnlimited: Bool = false,
+        trafficResetAt: Date? = nil,
+        cpuPercent: Double? = nil,
+        memoryPercent: Double? = nil,
+        observedAt: Date? = nil
+    ) {
+        self.id = id
+        self.provider = provider
+        self.instanceKey = instanceKey
+        self.displayName = displayName
+        self.providerDisplayName = providerDisplayName
+        self.countryCode = countryCode
+        self.state = state
+        self.trafficUsedBytes = trafficUsedBytes
+        self.trafficTotalBytes = trafficTotalBytes
+        self.trafficUnlimited = trafficUnlimited
+        self.trafficResetAt = trafficResetAt
+        self.cpuPercent = cpuPercent
+        self.memoryPercent = memoryPercent
+        self.observedAt = observedAt
+    }
+
+    public var trafficPercent: Double? {
+        guard !trafficUnlimited,
+              let used = trafficUsedBytes,
+              let total = trafficTotalBytes,
+              total > 0 else {
+            return nil
+        }
+        return min(100, max(0, used / total * 100))
+    }
+
+    public var flag: String {
+        countryCode.map(CountryCatalog.flag(for:)) ?? ""
+    }
+}
+
+/// Compact snapshot shared between the iOS app and WidgetKit extension via App Group.
+public struct WidgetSnapshot: Codable, Hashable, Sendable {
+    public let generatedAt: Date
+    public let providersOk: Int
+    public let providersTotal: Int
+    public let instancesOnline: Int
+    public let instancesTotal: Int
+    public let instancesUnlimitedTraffic: Int
+    public let trafficUsedBytes: Double
+    public let trafficTotalBytes: Double
+    public let items: [WidgetInstanceItem]
+
+    public init(
+        generatedAt: Date,
+        providersOk: Int,
+        providersTotal: Int,
+        instancesOnline: Int,
+        instancesTotal: Int,
+        instancesUnlimitedTraffic: Int,
+        trafficUsedBytes: Double,
+        trafficTotalBytes: Double,
+        items: [WidgetInstanceItem]
+    ) {
+        self.generatedAt = generatedAt
+        self.providersOk = providersOk
+        self.providersTotal = providersTotal
+        self.instancesOnline = instancesOnline
+        self.instancesTotal = instancesTotal
+        self.instancesUnlimitedTraffic = instancesUnlimitedTraffic
+        self.trafficUsedBytes = trafficUsedBytes
+        self.trafficTotalBytes = trafficTotalBytes
+        self.items = items
+    }
+
+    public var overallTrafficPercent: Double? {
+        guard trafficTotalBytes > 0 else { return nil }
+        return min(100, max(0, trafficUsedBytes / trafficTotalBytes * 100))
+    }
+
+    public func sortedItems(mode: WidgetSortMode, pinnedID: String? = nil) -> [WidgetInstanceItem] {
+        var ordered: [WidgetInstanceItem]
+        switch mode {
+        case .customOrder:
+            ordered = items
+        case .highestTraffic:
+            ordered = items.sorted { lhs, rhs in
+                let lp = lhs.trafficPercent ?? -1
+                let rp = rhs.trafficPercent ?? -1
+                if lp != rp { return lp > rp }
+                let lu = lhs.trafficUsedBytes ?? -1
+                let ru = rhs.trafficUsedBytes ?? -1
+                if lu != ru { return lu > ru }
+                return lhs.displayName.localizedStandardCompare(rhs.displayName) == .orderedAscending
+            }
+        }
+        if let pinnedID, !pinnedID.isEmpty,
+           let index = ordered.firstIndex(where: { $0.id == pinnedID || $0.instanceKey == pinnedID }) {
+            let item = ordered.remove(at: index)
+            ordered.insert(item, at: 0)
+        }
+        return ordered
+    }
+
+    public static let placeholder = WidgetSnapshot(
+        generatedAt: .now,
+        providersOk: 8,
+        providersTotal: 8,
+        instancesOnline: 14,
+        instancesTotal: 14,
+        instancesUnlimitedTraffic: 1,
+        trafficUsedBytes: 1_850_000_000_000,
+        trafficTotalBytes: 79_300_000_000_000,
+        items: [
+            WidgetInstanceItem(
+                id: "placeholder-1",
+                provider: "bandwagon",
+                instanceKey: "bwg-1",
+                displayName: "BandwagonHost",
+                providerDisplayName: "BandwagonHost",
+                countryCode: "US",
+                state: .online,
+                trafficUsedBytes: 780_000_000_000,
+                trafficTotalBytes: 2_000_000_000_000,
+                trafficResetAt: Calendar.current.date(byAdding: .day, value: 11, to: .now),
+                cpuPercent: 4.2,
+                memoryPercent: 24.5,
+                observedAt: .now
+            ),
+            WidgetInstanceItem(
+                id: "placeholder-2",
+                provider: "greencloud",
+                instanceKey: "gc-1",
+                displayName: "1313SanJose",
+                providerDisplayName: "GreenCloud",
+                countryCode: "US",
+                state: .online,
+                trafficUsedBytes: 2_400_000_000_000,
+                trafficTotalBytes: 12_100_000_000_000,
+                trafficResetAt: Calendar.current.date(byAdding: .day, value: 26, to: .now),
+                cpuPercent: 0.9,
+                memoryPercent: 18.0,
+                observedAt: .now
+            ),
+            WidgetInstanceItem(
+                id: "placeholder-3",
+                provider: "666clouds",
+                instanceKey: "66-1",
+                displayName: "66ATT",
+                providerDisplayName: "六六云",
+                countryCode: "US",
+                state: .online,
+                trafficUsedBytes: 340_000_000_000,
+                trafficTotalBytes: 2_000_000_000_000,
+                trafficResetAt: Calendar.current.date(byAdding: .day, value: 23, to: .now),
+                cpuPercent: 1.5,
+                memoryPercent: 15.2,
+                observedAt: .now
+            )
+        ]
+    )
+}
+
+/// Optional server-side compact endpoint payload (`GET /api/v1/widget`), with graceful fallback
+/// in `APIClient` when talking to an older `vpsmonitor-api` version.
+public struct WidgetAPIResponse: Codable, Hashable, Sendable {
+    public let generatedAt: String
+    public let providersOk: Int
+    public let providersTotal: Int
+    public let instancesOnline: Int
+    public let instancesTotal: Int
+    public let instancesUnlimitedTraffic: Int
+    public let trafficUsedBytes: Double
+    public let trafficTotalBytes: Double
+    public let items: [InstanceObservation]
+}
