@@ -11,6 +11,7 @@ struct ServerListView: View {
     @State private var statusFilter: StatusFilter = .all
     @State private var isShowingAddSource = false
     @State private var isReordering = false
+    @State private var selectedInstance: MonitoredInstance?
 
     private enum StatusFilter: String, CaseIterable, Identifiable {
         case all = "全部"
@@ -52,19 +53,99 @@ struct ServerListView: View {
         }
     }
 
+    private var canReorderOnMainScreen: Bool {
+        sortOption == .custom &&
+            selectedProviderFilter == nil &&
+            statusFilter == .all &&
+            searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             Group {
                 if !store.hasConfiguredService && store.instances.isEmpty {
                     onboardingEmptyState
                 } else if isReordering {
-                    SmoothReorderListView(store: store)
+                    ReorderableServerCollectionView(
+                        items: store.sortedInstances(store.instances, by: .custom),
+                        headerSignature: "reorder-\(store.instances.count)",
+                        isCompactReorderMode: true,
+                        allowsReordering: true,
+                        displayName: { store.displayName(for: $0) },
+                        countryCode: { store.effectiveCountryCode(for: $0) },
+                        effectiveResetTime: { store.effectiveResetTime(for: $0) },
+                        header: {
+                            Text("长按卡片或直接按住右侧 ≡ 手柄，即可上下丝滑拖动排序")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 2)
+                        },
+                        onSelect: { _ in },
+                        onRefresh: { },
+                        onCommitOrder: { ordered in
+                            store.commitInstanceOrder(ordered)
+                        }
+                    )
+                    .ignoresSafeArea(.container, edges: .bottom)
                 } else {
-                    serverListContent
+                    let prov = store.providersSummary
+                    let traffic = store.trafficSummary
+                    let isFilteredEmpty = filteredInstances.isEmpty && !store.instances.isEmpty
+                    let headerSig = "\(store.onlineCount)/\(store.totalCount)|\(prov.ok)/\(prov.total)|\(traffic.used)/\(traffic.total)|\(statusFilter.rawValue)|\(selectedProviderFilter ?? "")|\(store.connectionBanner ?? "")|\(store.liveRefreshError ?? "")|\(isFilteredEmpty)"
+                    ReorderableServerCollectionView(
+                        items: filteredInstances,
+                        headerSignature: headerSig,
+                        isCompactReorderMode: false,
+                        allowsReordering: canReorderOnMainScreen,
+                        displayName: { store.displayName(for: $0) },
+                        countryCode: { store.effectiveCountryCode(for: $0) },
+                        effectiveResetTime: { store.effectiveResetTime(for: $0) },
+                        header: {
+                            VStack(spacing: 10) {
+                                InlineSearchBar(text: $searchText, prompt: "搜索名称、供应商或区域")
+                                summaryStrip
+                                filterStrip
+                                if let banner = store.connectionBanner {
+                                    bannerRow(title: "服务连接异常", detail: banner, color: .orange)
+                                }
+                                if let liveError = store.liveRefreshError {
+                                    bannerRow(title: "阿里云实时查询失败", detail: liveError, color: .orange)
+                                }
+                                if isFilteredEmpty {
+                                    VStack(spacing: 8) {
+                                        Image(systemName: "magnifyingglass")
+                                            .font(.title2)
+                                            .foregroundStyle(.secondary)
+                                        Text("没有匹配的 VPS")
+                                            .font(.headline)
+                                        Text("请调整搜索词或清除筛选条件。")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 36)
+                                }
+                            }
+                        },
+                        onSelect: { instance in
+                            selectedInstance = instance
+                        },
+                        onRefresh: {
+                            await store.refreshAll()
+                        },
+                        onCommitOrder: { ordered in
+                            store.commitInstanceOrder(ordered)
+                        }
+                    )
+                    .ignoresSafeArea(.container, edges: .bottom)
                 }
             }
             .navigationTitle(isReordering ? "拖动排序" : "VPS Monitor")
-            .modifier(ConditionalSearchable(isEnabled: !isReordering, text: $searchText))
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(item: $selectedInstance) { instance in
+                ServerDetailView(instance: instance, store: store)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if !store.instances.isEmpty {
@@ -150,60 +231,6 @@ struct ServerListView: View {
             Spacer()
         }
         .padding()
-    }
-
-    private var serverListContent: some View {
-        ScrollView {
-            LazyVStack(spacing: 10) {
-                summaryStrip
-                filterStrip
-
-                if let banner = store.connectionBanner {
-                    bannerRow(title: "服务连接异常", detail: banner, color: .orange)
-                }
-
-                if let liveError = store.liveRefreshError {
-                    bannerRow(title: "阿里云实时查询失败", detail: liveError, color: .orange)
-                }
-
-                if filteredInstances.isEmpty {
-                    ContentUnavailableView(
-                        "没有匹配的 VPS",
-                        systemImage: "magnifyingglass",
-                        description: Text("请调整搜索词或清除筛选条件。")
-                    )
-                    .padding(.top, 40)
-                } else {
-                    ForEach(filteredInstances) { instance in
-                        NavigationLink {
-                            ServerDetailView(instance: instance, store: store)
-                        } label: {
-                            ServerCardView(
-                                instance: instance,
-                                displayName: store.displayName(for: instance),
-                                countryCode: store.effectiveCountryCode(for: instance),
-                                effectiveResetTime: store.effectiveResetTime(for: instance)
-                            )
-                        }
-                        .buttonStyle(CardPressButtonStyle())
-                    }
-                }
-
-                if let lastRefreshAt = store.lastRefreshAt {
-                    Text("上次更新：\(VPSFormat.relative(date: lastRefreshAt))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
-                        .padding(.bottom, 12)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-        }
-        .background(Color(.systemGroupedBackground))
-        .refreshable {
-            await store.refreshAll()
-        }
     }
 
     private var summaryStrip: some View {
@@ -293,255 +320,39 @@ struct ServerListView: View {
     }
 }
 
-// MARK: - Silky Vertical Drag-to-Reorder List (Rounded Highlighted Card, Live Spring Swaps, Haptics)
-
-private struct SmoothReorderListView: View {
-    @ObservedObject var store: IOSMonitorStore
-
-    @State private var items: [MonitoredInstance] = []
-    @State private var draggingID: String?
-    @State private var rawTranslationY: CGFloat = 0
-    @State private var accumulatedSwapOffset: CGFloat = 0
-
-    private let rowHeight: CGFloat = 64
-    private let rowSpacing: CGFloat = 10
-    private var rowPitch: CGFloat { rowHeight + rowSpacing }
+private struct InlineSearchBar: View {
+    @Binding var text: String
+    let prompt: String
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: rowSpacing) {
-                    Text("按住右侧 ≡ 手柄（或长按卡片）上下拖动即可实时调整顺序")
-                        .font(.caption)
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+            TextField(prompt, text: $text)
+                .font(.subheadline)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled(true)
+                .submitLabel(.search)
+                .accessibilityIdentifier("serverSearchField")
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, 2)
-
-                    ForEach(items) { instance in
-                        let isDragging = draggingID == instance.id
-                        let visualOffsetY = isDragging ? (rawTranslationY - accumulatedSwapOffset) : 0
-
-                        reorderCard(instance: instance, isDragging: isDragging, proxy: proxy)
-                            .frame(height: rowHeight)
-                            .scaleEffect(isDragging ? 1.03 : 1.0)
-                            .offset(y: visualOffsetY)
-                            .zIndex(isDragging ? 100 : 0)
-                            .animation(.spring(response: 0.25, dampingFraction: 0.84), value: isDragging)
-                            .id(instance.id)
-                    }
                 }
-                .coordinateSpace(name: "reorderContainer")
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                .buttonStyle(.plain)
+                .accessibilityLabel("清除搜索")
             }
-            .scrollDisabled(draggingID != nil)
-            .background(Color(.systemGroupedBackground))
         }
-        .onAppear {
-            items = store.sortedInstances(store.instances, by: .custom)
-        }
-    }
-
-    private func reorderCard(
-        instance: MonitoredInstance,
-        isDragging: Bool,
-        proxy: ScrollViewProxy
-    ) -> some View {
-        let server = instance.observation
-        let flag = store.effectiveCountryCode(for: instance).map(CountryCatalog.flag(for:)) ?? ""
-        let percent = server.trafficPercent
-
-        return HStack(spacing: 10) {
-            if !flag.isEmpty {
-                Text(flag)
-                    .font(.title3)
-                    .frame(width: 26)
-            }
-
-            Circle()
-                .fill(server.normalizedState.color)
-                .frame(width: 8, height: 8)
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(store.displayName(for: instance))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text(server.providerDisplayName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                HStack(spacing: 8) {
-                    TrafficProgressBar(
-                        progress: server.quota["traffic_unlimited"]?.bool == true ? 1 : (percent ?? 0) / 100,
-                        color: server.quota["traffic_unlimited"]?.bool == true ? .blue : VPSFormat.trafficColor(percent: percent),
-                        height: 4
-                    )
-                    Text(server.quota["traffic_unlimited"]?.bool == true ? "无限" : VPSFormat.percent(percent))
-                        .font(.caption2.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: 38, alignment: .trailing)
-                }
-            }
-
-            // Generous right-side drag grip hit target for instant 0ms vertical drag
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(isDragging ? Color.accentColor : Color.secondary.opacity(0.75))
-                .frame(width: 48, height: rowHeight)
-                .contentShape(Rectangle())
-                .highPriorityGesture(immediateDragGesture(for: instance.id, proxy: proxy))
-        }
-        .padding(.leading, 13)
-        .padding(.trailing, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isDragging
-                      ? Color(.secondarySystemGroupedBackground)
-                      : Color(.secondarySystemGroupedBackground))
-                .overlay {
-                    if isDragging {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
-                    }
-                }
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(
-                    isDragging ? Color.accentColor : Color.primary.opacity(0.06),
-                    lineWidth: isDragging ? 2 : 1
-                )
-        }
-        .shadow(
-            color: isDragging ? Color.accentColor.opacity(0.24) : Color.black.opacity(0.04),
-            radius: isDragging ? 14 : 2,
-            y: isDragging ? 6 : 1
-        )
-        .gesture(longPressThenDragGesture(for: instance.id, proxy: proxy))
-    }
-
-    private func immediateDragGesture(for id: String, proxy: ScrollViewProxy) -> some Gesture {
-        DragGesture(minimumDistance: 2, coordinateSpace: .named("reorderContainer"))
-            .onChanged { value in
-                handleDragChanged(id: id, translationY: value.translation.height, proxy: proxy)
-            }
-            .onEnded { _ in
-                handleDragEnded()
-            }
-    }
-
-    private func longPressThenDragGesture(for id: String, proxy: ScrollViewProxy) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.18)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("reorderContainer")))
-            .onChanged { phase in
-                switch phase {
-                case .first(true):
-                    break
-                case let .second(true, drag):
-                    if draggingID == nil {
-                        beginDragging(id: id)
-                    }
-                    if let drag {
-                        handleDragChanged(id: id, translationY: drag.translation.height, proxy: proxy)
-                    }
-                default:
-                    break
-                }
-            }
-            .onEnded { _ in
-                handleDragEnded()
-            }
-    }
-
-    private func beginDragging(id: String) {
-        draggingID = id
-        rawTranslationY = 0
-        accumulatedSwapOffset = 0
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-    }
-
-    private func handleDragChanged(id: String, translationY: CGFloat, proxy: ScrollViewProxy) {
-        if draggingID == nil {
-            beginDragging(id: id)
-        }
-        guard draggingID == id,
-              var currentIndex = items.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-
-        rawTranslationY = translationY
-        var effectiveOffset = rawTranslationY - accumulatedSwapOffset
-
-        while effectiveOffset > rowPitch * 0.5, currentIndex < items.count - 1 {
-            let nextIndex = currentIndex + 1
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
-                items.swapAt(currentIndex, nextIndex)
-            }
-            currentIndex = nextIndex
-            accumulatedSwapOffset += rowPitch
-            effectiveOffset = rawTranslationY - accumulatedSwapOffset
-            UISelectionFeedbackGenerator().selectionChanged()
-            if currentIndex + 1 < items.count {
-                withAnimation(.easeOut(duration: 0.18)) {
-                    proxy.scrollTo(items[min(items.count - 1, currentIndex + 1)].id, anchor: .bottom)
-                }
-            }
-        }
-
-        while effectiveOffset < -rowPitch * 0.5, currentIndex > 0 {
-            let prevIndex = currentIndex - 1
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
-                items.swapAt(currentIndex, prevIndex)
-            }
-            currentIndex = prevIndex
-            accumulatedSwapOffset -= rowPitch
-            effectiveOffset = rawTranslationY - accumulatedSwapOffset
-            UISelectionFeedbackGenerator().selectionChanged()
-            if currentIndex > 0 {
-                withAnimation(.easeOut(duration: 0.18)) {
-                    proxy.scrollTo(items[max(0, currentIndex - 1)].id, anchor: .top)
-                }
-            }
-        }
-    }
-
-    private func handleDragEnded() {
-        guard draggingID != nil else { return }
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
-            draggingID = nil
-            rawTranslationY = 0
-            accumulatedSwapOffset = 0
-        }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        store.commitInstanceOrder(items)
-    }
-}
-
-private struct ConditionalSearchable: ViewModifier {
-    let isEnabled: Bool
-    @Binding var text: String
-
-    func body(content: Content) -> some View {
-        if isEnabled {
-            content.searchable(text: $text, prompt: "搜索名称、供应商或区域")
-        } else {
-            content
-        }
-    }
-}
-
-private struct CardPressButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .opacity(configuration.isPressed ? 0.92 : 1.0)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 
@@ -699,8 +510,7 @@ struct ServerCardView: View {
     private var hasTrafficData: Bool {
         server.quota["traffic_unlimited"]?.bool == true ||
             server.quotaNumber("traffic_used_bytes") != nil ||
-            server.quotaNumber("traffic_total_bytes") != nil ||
-            effectiveResetTime != nil
+            server.quotaNumber("traffic_total_bytes") == nil ? (server.quotaNumber("traffic_used_bytes") != nil || server.quota["traffic_unlimited"]?.bool == true || effectiveResetTime != nil) : true
     }
 
     private var trafficDescription: String {

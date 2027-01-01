@@ -17,6 +17,7 @@
 		100000010000000000000008 /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000008 /* ProvidersView.swift */; };
 		100000010000000000000009 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000009 /* SettingsView.swift */; };
 		10000001000000000000000D /* WidgetPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000D /* WidgetPreviewView.swift */; };
+		10000001000000000000000E /* ReorderableServerCollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000E /* ReorderableServerCollectionView.swift */; };
 		10000001000000000000000A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000A /* Assets.xcassets */; };
 		10000001000000000000000B /* VPSMonitorCore in Frameworks */ = {isa = PBXBuildFile; productRef = 900000010000000000000002 /* VPSMonitorCore */; };
 		10000001000000000000000C /* VPSMonitorWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 200000020000000000000002 /* VPSMonitorWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -24,6 +25,7 @@
 		100000020000000000000002 /* VPSWidgetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000030000000000000002 /* VPSWidgetProvider.swift */; };
 		100000020000000000000003 /* VPSMonitorWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000030000000000000003 /* VPSMonitorWidget.swift */; };
 		100000020000000000000004 /* VPSMonitorCore in Frameworks */ = {isa = PBXBuildFile; productRef = 900000010000000000000003 /* VPSMonitorCore */; };
+		100000030000000000000001 /* ReorderAndRefreshUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000040000000000000001 /* ReorderAndRefreshUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -33,6 +35,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 600000010000000000000002;
 			remoteInfo = VPSMonitorWidget;
+		};
+		300000010000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 800000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 600000010000000000000001;
+			remoteInfo = VPSMonitoriOS;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -61,6 +70,7 @@
 		200000010000000000000008 /* ProvidersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvidersView.swift; sourceTree = "<group>"; };
 		200000010000000000000009 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		20000001000000000000000D /* WidgetPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPreviewView.swift; sourceTree = "<group>"; };
+		20000001000000000000000E /* ReorderableServerCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderableServerCollectionView.swift; sourceTree = "<group>"; };
 		20000001000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		20000001000000000000000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		20000001000000000000000C /* VPSMonitoriOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VPSMonitoriOS.entitlements; sourceTree = "<group>"; };
@@ -71,6 +81,8 @@
 		200000030000000000000003 /* VPSMonitorWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPSMonitorWidget.swift; sourceTree = "<group>"; };
 		200000030000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		200000030000000000000005 /* VPSMonitorWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VPSMonitorWidget.entitlements; sourceTree = "<group>"; };
+		200000040000000000000001 /* ReorderAndRefreshUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderAndRefreshUITests.swift; sourceTree = "<group>"; };
+		200000040000000000000002 /* VPSMonitoriOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VPSMonitoriOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,6 +102,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		400000020000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -98,6 +117,7 @@
 			children = (
 				500000010000000000000002 /* VPSMonitoriOS */,
 				500000010000000000000005 /* VPSMonitorWidget */,
+				500000010000000000000007 /* VPSMonitoriOSUITests */,
 				500000010000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -134,6 +154,7 @@
 				200000010000000000000008 /* ProvidersView.swift */,
 				200000010000000000000009 /* SettingsView.swift */,
 				20000001000000000000000D /* WidgetPreviewView.swift */,
+				20000001000000000000000E /* ReorderableServerCollectionView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -155,8 +176,17 @@
 			children = (
 				200000020000000000000001 /* VPSMonitoriOS.app */,
 				200000020000000000000002 /* VPSMonitorWidget.appex */,
+				200000040000000000000002 /* VPSMonitoriOSUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		500000010000000000000007 /* VPSMonitoriOSUITests */ = {
+			isa = PBXGroup;
+			children = (
+				200000040000000000000001 /* ReorderAndRefreshUITests.swift */,
+			);
+			path = VPSMonitoriOSUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -204,6 +234,24 @@
 			productReference = 200000020000000000000002 /* VPSMonitorWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		600000010000000000000003 /* VPSMonitoriOSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 700000010000000000000004 /* Build configuration list for PBXNativeTarget "VPSMonitoriOSUITests" */;
+			buildPhases = (
+				400000030000000000000003 /* Sources */,
+				400000020000000000000003 /* Frameworks */,
+				400000040000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				300000020000000000000002 /* PBXTargetDependency */,
+			);
+			name = VPSMonitoriOSUITests;
+			productName = VPSMonitoriOSUITests;
+			productReference = 200000040000000000000002 /* VPSMonitoriOSUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -219,6 +267,10 @@
 					};
 					600000010000000000000002 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					600000010000000000000003 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 600000010000000000000001;
 					};
 				};
 			};
@@ -240,6 +292,7 @@
 			targets = (
 				600000010000000000000001 /* VPSMonitoriOS */,
 				600000010000000000000002 /* VPSMonitorWidget */,
+				600000010000000000000003 /* VPSMonitoriOSUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -254,6 +307,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		400000040000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		400000040000000000000003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -277,6 +337,7 @@
 				100000010000000000000008 /* ProvidersView.swift in Sources */,
 				100000010000000000000009 /* SettingsView.swift in Sources */,
 				10000001000000000000000D /* WidgetPreviewView.swift in Sources */,
+				10000001000000000000000E /* ReorderableServerCollectionView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -290,6 +351,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		400000030000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000030000000000000001 /* ReorderAndRefreshUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -297,6 +366,11 @@
 			isa = PBXTargetDependency;
 			target = 600000010000000000000002 /* VPSMonitorWidget */;
 			targetProxy = 300000010000000000000001 /* PBXContainerItemProxy */;
+		};
+		300000020000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 600000010000000000000001 /* VPSMonitoriOS */;
+			targetProxy = 300000010000000000000002 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -308,11 +382,11 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = SYL39J56SB;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -329,12 +403,12 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = SYL39J56SB;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -351,14 +425,14 @@
 				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = VPSMonitoriOS/VPSMonitoriOS.entitlements;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitoriOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios;
 				PRODUCT_NAME = "VPS Monitor";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -371,14 +445,14 @@
 				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = VPSMonitoriOS/VPSMonitoriOS.entitlements;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitoriOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios;
 				PRODUCT_NAME = "VPS Monitor";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -389,7 +463,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = VPSMonitorWidget/VPSMonitorWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitorWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -397,7 +471,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.widget;
 				PRODUCT_NAME = VPSMonitorWidget;
 				SKIP_INSTALL = YES;
@@ -409,7 +483,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = VPSMonitorWidget/VPSMonitorWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitorWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -417,11 +491,37 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.3;
+				MARKETING_VERSION = 0.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.widget;
 				PRODUCT_NAME = VPSMonitorWidget;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		700000020000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = VPSMonitoriOS;
+			};
+			name = Debug;
+		};
+		700000020000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 5;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = VPSMonitoriOS;
 			};
 			name = Release;
 		};
@@ -451,6 +551,15 @@
 			buildConfigurations = (
 				700000020000000000000005 /* Debug */,
 				700000020000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		700000010000000000000004 /* Build configuration list for PBXNativeTarget "VPSMonitoriOSUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				700000020000000000000007 /* Debug */,
+				700000020000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
