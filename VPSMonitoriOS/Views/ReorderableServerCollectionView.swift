@@ -154,6 +154,9 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
         private var lastItemsSignature = ""
         private weak var liftedCell: UICollectionViewCell?
         private var lastProposedIndexPath: IndexPath?
+        private var dragTouchOffsetY: CGFloat = 0
+        private var dragLockedX: CGFloat = 0
+        private var lastTargetY: CGFloat = .nan
         private let selectionFeedback = UISelectionFeedbackGenerator()
         private let impactMedium = UIImpactFeedbackGenerator(style: .medium)
         private let impactLight = UIImpactFeedbackGenerator(style: .light)
@@ -241,7 +244,7 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
             try? await Task.sleep(for: .milliseconds(280))
             if let cv = collectionView, !cv.isDragging, !cv.isTracking {
                 let topY = -cv.adjustedContentInset.top
-                if cv.contentOffset.y < topY - 1 {
+                if abs(cv.contentOffset.y - topY) > 0.5 && cv.contentOffset.y < topY + 24 {
                     cv.setContentOffset(CGPoint(x: cv.contentOffset.x, y: topY), animated: true)
                     try? await Task.sleep(for: .milliseconds(220))
                 }
@@ -295,26 +298,32 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
         private func handleInteractiveGesture(_ gesture: UIGestureRecognizer) {
             guard let cv = collectionView, parent.allowsReordering else { return }
             let location = gesture.location(in: cv)
-            // Lock horizontal axis to center so the card slides purely vertically without drifting sideways.
-            let lockedPoint = CGPoint(x: cv.bounds.midX, y: location.y)
 
             switch gesture.state {
             case .began:
                 guard let indexPath = cv.indexPathForItem(at: location), indexPath.section == 1 else { return }
+                guard let cell = cv.cellForItem(at: indexPath) else { return }
+                // Capture exact finger-to-center offset BEFORE interactive movement starts so the card
+                // never snaps or jerks toward the finger on the first movement tick.
+                dragTouchOffsetY = cell.center.y - location.y
+                dragLockedX = cell.center.x
+                lastTargetY = cell.center.y
+                cell.contentView.alpha = 1.0
                 guard cv.beginInteractiveMovementForItem(at: indexPath) else { return }
                 isDragging = true
                 lastProposedIndexPath = indexPath
                 impactMedium.prepare()
                 selectionFeedback.prepare()
-                impactMedium.impactOccurred()
-                if let cell = cv.cellForItem(at: indexPath) {
-                    applyLiftStyle(to: cell, lifted: true)
-                    liftedCell = cell
-                }
+                impactMedium.impactOccurred(intensity: 0.75)
+                applyLiftStyle(to: cell, lifted: true)
+                liftedCell = cell
 
             case .changed:
                 guard isDragging else { return }
-                cv.updateInteractiveMovementTargetPosition(lockedPoint)
+                let targetY = location.y + dragTouchOffsetY
+                guard lastTargetY.isNaN || abs(targetY - lastTargetY) >= 0.5 else { return }
+                lastTargetY = targetY
+                cv.updateInteractiveMovementTargetPosition(CGPoint(x: dragLockedX, y: targetY))
 
             case .ended:
                 guard isDragging else { return }
@@ -337,37 +346,39 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
             }
             liftedCell = nil
             lastProposedIndexPath = nil
+            dragTouchOffsetY = 0
+            lastTargetY = .nan
             isDragging = false
-            impactLight.impactOccurred()
+            impactLight.impactOccurred(intensity: 0.6)
         }
 
         private func applyLiftStyle(to cell: UICollectionViewCell, lifted: Bool) {
             let cornerRadius: CGFloat = 14
+            let isDark = cell.traitCollection.userInterfaceStyle == .dark
             cell.backgroundColor = .clear
             cell.layer.masksToBounds = false
             cell.contentView.layer.cornerRadius = cornerRadius
             cell.contentView.layer.cornerCurve = .continuous
             cell.contentView.layer.masksToBounds = true
+            cell.layer.shadowPath = UIBezierPath(
+                roundedRect: cell.bounds,
+                cornerRadius: cornerRadius
+            ).cgPath
 
+            // Critically damped ease-out (no spring overshoot) so lifting feels calm and rock-steady.
             UIView.animate(
-                withDuration: 0.22,
+                withDuration: lifted ? 0.16 : 0.18,
                 delay: 0,
-                usingSpringWithDamping: 0.78,
-                initialSpringVelocity: 0.4,
-                options: [.allowUserInteraction, .beginFromCurrentState]
+                options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
             ) {
                 if lifted {
-                    cell.contentView.transform = CGAffineTransform(scaleX: 1.03, y: 1.03)
-                    cell.contentView.layer.borderWidth = 2.0
-                    cell.contentView.layer.borderColor = UIColor.systemBlue.cgColor
-                    cell.layer.shadowColor = UIColor.systemBlue.cgColor
-                    cell.layer.shadowOpacity = 0.35
-                    cell.layer.shadowRadius = 14
-                    cell.layer.shadowOffset = CGSize(width: 0, height: 6)
-                    cell.layer.shadowPath = UIBezierPath(
-                        roundedRect: cell.bounds,
-                        cornerRadius: cornerRadius
-                    ).cgPath
+                    cell.contentView.transform = CGAffineTransform(scaleX: 1.018, y: 1.018)
+                    cell.contentView.layer.borderWidth = 1.5
+                    cell.contentView.layer.borderColor = UIColor.systemBlue.withAlphaComponent(0.85).cgColor
+                    cell.layer.shadowColor = UIColor.black.cgColor
+                    cell.layer.shadowOpacity = isDark ? 0.42 : 0.16
+                    cell.layer.shadowRadius = 16
+                    cell.layer.shadowOffset = CGSize(width: 0, height: 8)
                     cell.layer.zPosition = 100
                 } else {
                     cell.contentView.transform = .identity
@@ -376,7 +387,6 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
                     cell.layer.shadowOpacity = 0
                     cell.layer.shadowRadius = 0
                     cell.layer.shadowOffset = .zero
-                    cell.layer.shadowPath = nil
                     cell.layer.zPosition = 0
                 }
             }
@@ -497,16 +507,16 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
         func collectionView(_ collectionView: UICollectionView, didHighlightItemAt indexPath: IndexPath) {
             guard !parent.isCompactReorderMode, !isDragging, indexPath.section == 1,
                   let cell = collectionView.cellForItem(at: indexPath) else { return }
-            UIView.animate(withDuration: 0.12) {
-                cell.contentView.transform = CGAffineTransform(scaleX: 0.985, y: 0.985)
+            UIView.animate(withDuration: 0.10) {
+                cell.contentView.alpha = 0.88
             }
         }
 
         func collectionView(_ collectionView: UICollectionView, didUnhighlightItemAt indexPath: IndexPath) {
-            guard !isDragging, indexPath.section == 1,
+            guard indexPath.section == 1,
                   let cell = collectionView.cellForItem(at: indexPath) else { return }
-            UIView.animate(withDuration: 0.16) {
-                cell.contentView.transform = .identity
+            UIView.animate(withDuration: 0.14) {
+                cell.contentView.alpha = 1.0
             }
         }
     }

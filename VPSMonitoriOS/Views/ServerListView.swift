@@ -141,8 +141,10 @@ struct ServerListView: View {
                     .ignoresSafeArea(.container, edges: .bottom)
                 }
             }
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle(isReordering ? "拖动排序" : "VPS Monitor")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationDestination(item: $selectedInstance) { instance in
                 ServerDetailView(instance: instance, store: store)
             }
