@@ -1,121 +1,173 @@
 import XCTest
 
 final class ReorderAndRefreshUITests: XCTestCase {
-    override func setUpWithError() throws {
+    private var app: XCUIApplication!
+    private let names = ["1313SanJose", "66ATT", "BandwagonHost"]
+
+    @MainActor
+    override func setUp() async throws {
         continueAfterFailure = false
+        app = XCUIApplication()
+        try launch(style: "card")
+    }
+
+    /// Opens the app in one of the two display styles; nil uses the style saved in the app.
+    @MainActor
+    private func launch(style: String?) throws {
+        app.terminate()
+        app.launchArguments = style.map { ["-serverListStyle", $0] } ?? []
+        app.launch()
+        XCTAssertTrue(app.collectionViews["serverList"].waitForExistence(timeout: 8), "Server list must exist")
+        for name in names {
+            XCTAssertTrue(row(name).waitForExistence(timeout: 6), "\(name) must be visible")
+        }
     }
 
     @MainActor
-    func testLongPressDragReorderAndPullToRefresh() throws {
-        let app = XCUIApplication()
+    private func row(_ name: String) -> XCUIElement {
+        app.collectionViews["serverList"].buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+    }
+
+    /// The system drag handle shown in reorder mode.
+    @MainActor
+    private func handle(_ name: String) -> XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@ AND (label CONTAINS '重新排序' OR label CONTAINS 'Reorder')", name)
+        ).firstMatch
+    }
+
+    @MainActor
+    private func namesFromTop() -> [String] {
+        names.sorted { row($0).frame.minY < row($1).frame.minY }
+    }
+
+    @MainActor
+    private func drag(from start: XCUICoordinate, to end: XCUICoordinate, hold: TimeInterval) {
+        start.press(forDuration: hold, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+    }
+
+    /// Long-press drag works on the list itself, and the order survives a relaunch.
+    @MainActor
+    func testReorderCards() throws {
+        try checkReorder()
+    }
+
+    @MainActor
+    func testReorderCompactList() throws {
+        try launch(style: "compact")
+        try checkReorder()
+    }
+
+    @MainActor
+    func testDisplayStyleIsRemembered() throws {
+        let cardHeight = row(names[0]).frame.height
+        try launch(style: nil)
+        for (style, isCompact) in [("紧凑列表", true), ("卡片", false)] {
+            app.navigationBars.buttons["更多"].firstMatch.tap()
+            app.buttons[style].firstMatch.tap()
+            sleep(1)
+            XCTAssertEqual(row(names[0]).frame.height < cardHeight - 20, isCompact)
+            try launch(style: nil)
+            XCTAssertEqual(row(names[0]).frame.height < cardHeight - 20, isCompact, "\(style) must survive a relaunch")
+        }
+    }
+
+    @MainActor
+    private func checkReorder() throws {
+        let before = namesFromTop()
+        drag(
+            from: row(before[0]).coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)),
+            to: row(before[2]).coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9)),
+            hold: 0.8
+        )
+        XCTAssertEqual(namesFromTop(), [before[1], before[2], before[0]])
+
+        app.terminate()
         app.launch()
+        XCTAssertTrue(row(before[0]).waitForExistence(timeout: 8))
+        XCTAssertEqual(namesFromTop(), [before[1], before[2], before[0]], "Order must persist after relaunch")
 
-        let collection = app.collectionViews["serverCollectionView"]
-        XCTAssertTrue(collection.waitForExistence(timeout: 8), "Main serverCollectionView must exist")
-
-        let candidates = ["BandwagonHost", "66ATT", "1313SanJose"]
-        for name in candidates {
-            XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 6), "\(name) card must be visible")
-        }
-
-        // Sort the top 3 visible cards by vertical Y so the test works from any initial persisted order
-        let ordered = candidates.sorted {
-            app.staticTexts[$0].firstMatch.frame.minY < app.staticTexts[$1].firstMatch.frame.minY
-        }
-        let firstName = ordered[0]
-        let secondName = ordered[1]
-        let thirdName = ordered[2]
-        let firstCard = app.staticTexts[firstName].firstMatch
-        let thirdCard = app.staticTexts[thirdName].firstMatch
-        print("INITIAL ORDER: \(ordered.map { "\($0)=\(Int(app.staticTexts[$0].firstMatch.frame.minY))" }.joined(separator: ", "))")
-
-        // Resting positions at launch. Dragging near the bottom edge auto-scrolls the list, so positions measured
-        // after the drag are not a valid baseline for "returned to the top".
-        let topBeforeRefresh = collection.cells.element(boundBy: 0).frame.minY
-        let firstCardBeforeRefresh = firstCard.frame.minY
-
-        // 1. Test real long-press drag reorder directly on the main screen (hold 0.50s, drag top card down past 3rd card)
-        let startCoord = firstCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let endCoord = thirdCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
-        startCoord.press(forDuration: 0.50, thenDragTo: endCoord, withVelocity: .slow, thenHoldForDuration: 0.20)
-
-        sleep(1)
-        let afterDragFirstY = app.staticTexts[firstName].firstMatch.frame.minY
-        let afterDragSecondY = app.staticTexts[secondName].firstMatch.frame.minY
-        print("MAIN DRAG POSITIONS: \(firstName)=\(afterDragFirstY), \(secondName)=\(afterDragSecondY)")
-        XCTAssertGreaterThan(afterDragFirstY, afterDragSecondY, "\(firstName) must have moved below \(secondName) after main-screen long-press drag!")
-
-        try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/uitest_1_after_main_drag.png"))
-
-        // 2a. Test normal pull-to-refresh smoothness and confirm it does NOT get stuck halfway
-        let pullStart = collection.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
-        let pullEnd = collection.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68))
-        pullStart.press(forDuration: 0.05, thenDragTo: pullEnd, withVelocity: .default, thenHoldForDuration: 0.1)
-        sleep(2)
-        let topAfterRefresh = collection.cells.element(boundBy: 0).frame.minY
-        let firstCardAfterRefresh = app.staticTexts[secondName].firstMatch.frame.minY
-        print("PULL TO REFRESH Y: cell0 before=\(topBeforeRefresh) after=\(topAfterRefresh); card before=\(firstCardBeforeRefresh) after=\(firstCardAfterRefresh)")
-        try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/uitest_2_after_refresh.png"))
-        XCTAssertLessThan(abs(topAfterRefresh - topBeforeRefresh), 2.0, "Pull-to-refresh must return cleanly to exact top without sticking halfway!")
-        XCTAssertLessThan(abs(firstCardAfterRefresh - firstCardBeforeRefresh), 2.0, "Card Y must return cleanly after pull-to-refresh!")
-        XCTAssertTrue(app.textFields["serverSearchField"].exists, "Inline search bar must stay visible and unglitched after pull-to-refresh!")
-
-        // 2b. Test slow held-finger pull-to-refresh (the classic edge case where UIRefreshControl sticks halfway!)
-        pullStart.press(forDuration: 0.05, thenDragTo: pullEnd, withVelocity: .slow, thenHoldForDuration: 0.85)
-        sleep(2)
-        let topAfterHeldRefresh = collection.cells.element(boundBy: 0).frame.minY
-        let cardAfterHeldRefresh = app.staticTexts[secondName].firstMatch.frame.minY
-        print("HELD PULL TO REFRESH Y: cell0=\(topAfterHeldRefresh) card=\(cardAfterHeldRefresh)")
-        XCTAssertLessThan(abs(topAfterHeldRefresh - topBeforeRefresh), 2.0, "Held pull-to-refresh must also return cleanly without sticking!")
-        XCTAssertLessThan(abs(cardAfterHeldRefresh - firstCardBeforeRefresh), 2.0, "Card Y must return cleanly after held pull-to-refresh!")
-
-        // 3. Test tapping a card still opens detail view
-        app.staticTexts[secondName].firstMatch.tap()
-        let backButton = app.navigationBars.buttons.element(boundBy: 0)
-        XCTAssertTrue(backButton.waitForExistence(timeout: 4), "Detail view should push on tap")
-        backButton.tap()
-        XCTAssertTrue(collection.waitForExistence(timeout: 4), "Should return to server list")
-
-        // 4. Test the '拖动排序' menu item -> compact reorder mode -> drag firstName back to top via right grip handle
+        // Put it back through the explicit reorder mode and its system drag handles.
         app.navigationBars.buttons["更多"].firstMatch.tap()
-        let sortButton = app.buttons["拖动排序"].firstMatch
-        XCTAssertTrue(sortButton.waitForExistence(timeout: 4), "拖动排序 menu item must exist")
-        sortButton.tap()
+        app.buttons["拖动排序"].firstMatch.tap()
+        let done = app.navigationBars.buttons["完成"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        drag(
+            from: handle(before[0]).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+            to: handle(before[1]).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)),
+            hold: 0.2
+        )
+        XCTAssertEqual(namesFromTop(), before, "Drag handle must move the row back to the top")
+        done.tap()
+        XCTAssertTrue(app.navigationBars.buttons["更多"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(namesFromTop(), before)
+    }
 
-        let reorderCollection = app.collectionViews["reorderCollectionView"]
-        XCTAssertTrue(reorderCollection.waitForExistence(timeout: 5), "Compact reorderCollectionView must appear")
+    /// Choosing which VPS count towards the traffic overview applies at once and survives a relaunch.
+    @MainActor
+    func testTrafficScopeIsRemembered() throws {
+        let scope = app.buttons["trafficScope"].firstMatch
+        XCTAssertTrue(scope.label.contains("全部"))
+        scope.tap()
+        app.buttons["全不选"].firstMatch.tap()
+        for name in names.prefix(2) {
+            app.cells.containing(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tap()
+        }
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(scope.waitForExistence(timeout: 4))
+        XCTAssertTrue(scope.label.contains("已选 2 台"), scope.label)
 
-        let compactFirst = app.staticTexts[firstName].firstMatch
-        let compactSecond = app.staticTexts[secondName].firstMatch
-        XCTAssertTrue(compactFirst.waitForExistence(timeout: 4))
-        XCTAssertTrue(compactSecond.waitForExistence(timeout: 4))
-        let compactFirstBefore = compactFirst.frame.minY
-        let compactSecondBefore = compactSecond.frame.minY
-        print("COMPACT BEFORE: \(firstName)=\(compactFirstBefore) \(secondName)=\(compactSecondBefore)")
-        XCTAssertGreaterThan(compactFirstBefore, compactSecondBefore)
+        try launch(style: "card")
+        XCTAssertTrue(scope.label.contains("已选 2 台"), "Selection must survive a relaunch")
+        scope.tap()
+        app.buttons["全选"].firstMatch.tap()
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(scope.waitForExistence(timeout: 4))
+        XCTAssertTrue(scope.label.contains("全部"))
+    }
 
-        // Test immediate 0.05s grip-handle drag on the right side of the card!
-        let cardCell = reorderCollection.cells.containing(.staticText, identifier: firstName).firstMatch
-        let gripStart = cardCell.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5))
-        let targetTop = compactSecond.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
-        gripStart.press(forDuration: 0.05, thenDragTo: targetTop, withVelocity: .slow, thenHoldForDuration: 0.2)
-        sleep(1)
+    @MainActor
+    func testPullToRefreshReturnsToTop() throws {
+        let first = row(namesFromTop()[0])
+        let restingY = first.frame.minY
+        let list = app.collectionViews["serverList"]
+        let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+        for (velocity, hold) in [(XCUIGestureVelocity.default, 0.1), (.slow, 0.85)] {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: hold)
+            sleep(3)
+            XCTAssertEqual(first.frame.minY, restingY, accuracy: 1, "List must return to the top after refreshing")
+        }
+    }
 
-        let compactFirstAfter = app.staticTexts[firstName].firstMatch.frame.minY
-        let compactSecondAfter = app.staticTexts[secondName].firstMatch.frame.minY
-        print("COMPACT GRIP DRAG POSITIONS: \(firstName)=\(compactFirstAfter), \(secondName)=\(compactSecondAfter)")
-        try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/uitest_3_after_compact_drag.png"))
-        XCTAssertLessThan(compactFirstAfter, compactSecondAfter, "\(firstName) must move back above \(secondName) via grip handle drag in compact reorder mode!")
+    @MainActor
+    func testSearchFilterAndDetail() throws {
+        XCTAssertFalse(app.searchFields.firstMatch.isHittable, "Search must stay collapsed until asked for")
+        let order = namesFromTop()
+        app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["搜索", "Search"])).firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        field.tap()
+        field.typeText("66ATT")
+        XCTAssertTrue(row("1313SanJose").waitForNonExistence(timeout: 4), "Search must filter the list")
+        XCTAssertTrue(row("66ATT").exists)
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["关闭", "取消", "Close", "Cancel"])).firstMatch.tap()
+        XCTAssertTrue(row("1313SanJose").waitForExistence(timeout: 4))
 
-        app.navigationBars.buttons["完成"].firstMatch.tap()
-        sleep(1)
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "台需关注")).firstMatch.tap()
+        let clear = app.buttons["清除筛选"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 4))
+        XCTAssertFalse(row("66ATT").exists)
+        clear.tap()
+        XCTAssertTrue(row("66ATT").waitForExistence(timeout: 4))
 
-        // Verify persisted order & search bar intact back on main screen
-        let finalFirstY = app.staticTexts[firstName].firstMatch.frame.minY
-        let finalSecondY = app.staticTexts[secondName].firstMatch.frame.minY
-        print("FINAL MAIN SCREEN Y: \(firstName)=\(finalFirstY) \(secondName)=\(finalSecondY)")
-        try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/uitest_4_final.png"))
-        XCTAssertLessThan(finalFirstY, finalSecondY, "Reordered order must persist after tapping 完成!")
-        XCTAssertTrue(app.textFields["serverSearchField"].exists, "Inline search bar must stay visible after returning from 排序 mode!")
+        row(order[0]).tap()
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(app.navigationBars[order[0]].waitForExistence(timeout: 4), "Tapping a row must open its details")
+        back.tap()
+        XCTAssertTrue(app.collectionViews["serverList"].waitForExistence(timeout: 4))
+        XCTAssertEqual(namesFromTop(), order)
     }
 }

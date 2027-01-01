@@ -21,6 +21,7 @@ public enum SharedDefaultsKeys {
     public static let resetDayAnchors = "monitor.resetDayAnchors.v1"
     public static let countryOverrides = "monitor.countryOverrides.v1"
     public static let clearedCountryOverrides = "monitor.clearedCountryOverrides.v1"
+    public static let trafficSelection = "monitor.trafficSelection.v1"
     public static let syncSnapshot = "monitor.cloudSyncSnapshot.v1"
     public static let cloudSyncEnabled = "monitor.cloudSyncEnabled.v1"
     public static let lastCloudSyncAt = "monitor.lastCloudSyncAt.v1"

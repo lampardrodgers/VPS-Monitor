@@ -52,6 +52,8 @@ final class IOSMonitorStore: ObservableObject {
     @Published private(set) var lastCloudSyncAt: Date?
     @Published private(set) var cloudSyncSummary: CloudSyncSummary?
     @Published private(set) var widgetUpdate: WidgetUpdateState = .idle
+    /// VPS counted in the home traffic overview. nil counts every VPS, including ones added later.
+    @Published private(set) var trafficSelection: Set<String>?
     @Published var widgetPreferences: WidgetPreferences {
         didSet {
             guard widgetPreferences != oldValue else { return }
@@ -138,6 +140,7 @@ final class IOSMonitorStore: ObservableObject {
         countryOverrides = loadedCountries
         clearedCountryOverrideIDs = loadedClearedCountries
         order = loadedOrder
+        trafficSelection = defaults.stringArray(forKey: SharedDefaultsKeys.trafficSelection).map(Set.init)
         widgetPreferences = WidgetPreferences.load(defaults: defaults)
         lastRefreshAt = defaults.object(forKey: SharedDefaultsKeys.lastRefreshAt) as? Date
         syncSnapshot = loadedSyncSnapshot
@@ -195,6 +198,41 @@ final class IOSMonitorStore: ObservableObject {
     var providersSummary: (ok: Int, total: Int) {
         let values = providers.values.flatMap { $0 }
         return (values.filter(\.ok).count, values.count)
+    }
+
+    /// VPS ticked in the traffic picker. Ticking all of them goes back to counting everything.
+    var trafficIncludedIDs: Set<String> {
+        get {
+            let known = Set(instances.map(\.id))
+            return trafficSelection.map(known.intersection) ?? known
+        }
+        set {
+            let known = Set(instances.map(\.id))
+            // Keep chosen VPS that are missing right now, e.g. because their source is unreachable.
+            let missing = (trafficSelection ?? []).subtracting(known)
+            let selection = known.isSubset(of: newValue) ? nil : newValue.union(missing)
+            guard selection != trafficSelection else { return }
+            trafficSelection = selection
+            if let selection {
+                defaults.set(selection.sorted(), forKey: SharedDefaultsKeys.trafficSelection)
+            } else {
+                defaults.removeObject(forKey: SharedDefaultsKeys.trafficSelection)
+            }
+        }
+    }
+
+    /// Traffic for the home overview, limited to the chosen VPS. Widgets have their own setting.
+    var overviewTraffic: (used: Double, total: Double) {
+        guard trafficSelection != nil else {
+            let all = trafficSummary
+            return (all.used, all.total)
+        }
+        let included = trafficIncludedIDs
+        let chosen = instances.filter { included.contains($0.id) }.map(\.observation)
+        return (
+            chosen.reduce(0) { $0 + ($1.quotaNumber("traffic_used_bytes") ?? 0) },
+            chosen.reduce(0) { $0 + ($1.quotaNumber("traffic_total_bytes") ?? 0) }
+        )
     }
 
     var trafficSummary: (used: Double, total: Double, unlimited: Int) {

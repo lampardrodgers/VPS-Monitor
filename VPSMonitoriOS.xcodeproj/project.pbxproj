@@ -17,7 +17,6 @@
 		100000010000000000000008 /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000008 /* ProvidersView.swift */; };
 		100000010000000000000009 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000010000000000000009 /* SettingsView.swift */; };
 		10000001000000000000000D /* WidgetPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000D /* WidgetPreviewView.swift */; };
-		10000001000000000000000E /* ReorderableServerCollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000E /* ReorderableServerCollectionView.swift */; };
 		10000001000000000000000A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 20000001000000000000000A /* Assets.xcassets */; };
 		10000001000000000000000B /* VPSMonitorCore in Frameworks */ = {isa = PBXBuildFile; productRef = 900000010000000000000002 /* VPSMonitorCore */; };
 		10000001000000000000000C /* VPSMonitorWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 200000020000000000000002 /* VPSMonitorWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -70,7 +69,6 @@
 		200000010000000000000008 /* ProvidersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvidersView.swift; sourceTree = "<group>"; };
 		200000010000000000000009 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		20000001000000000000000D /* WidgetPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPreviewView.swift; sourceTree = "<group>"; };
-		20000001000000000000000E /* ReorderableServerCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderableServerCollectionView.swift; sourceTree = "<group>"; };
 		20000001000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		20000001000000000000000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		20000001000000000000000C /* VPSMonitoriOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VPSMonitoriOS.entitlements; sourceTree = "<group>"; };
@@ -154,7 +152,6 @@
 				200000010000000000000008 /* ProvidersView.swift */,
 				200000010000000000000009 /* SettingsView.swift */,
 				20000001000000000000000D /* WidgetPreviewView.swift */,
-				20000001000000000000000E /* ReorderableServerCollectionView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -337,7 +334,6 @@
 				100000010000000000000008 /* ProvidersView.swift in Sources */,
 				100000010000000000000009 /* SettingsView.swift in Sources */,
 				10000001000000000000000D /* WidgetPreviewView.swift in Sources */,
-				10000001000000000000000E /* ReorderableServerCollectionView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -382,11 +378,11 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = SYL39J56SB;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -403,12 +399,12 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = SYL39J56SB;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -425,14 +421,14 @@
 				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = VPSMonitoriOS/VPSMonitoriOS.entitlements;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitoriOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios;
 				PRODUCT_NAME = "VPS Monitor";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -445,14 +441,14 @@
 				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = VPSMonitoriOS/VPSMonitoriOS.entitlements;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitoriOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios;
 				PRODUCT_NAME = "VPS Monitor";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -463,7 +459,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = VPSMonitorWidget/VPSMonitorWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitorWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -471,7 +467,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.widget;
 				PRODUCT_NAME = VPSMonitorWidget;
 				SKIP_INSTALL = YES;
@@ -483,7 +479,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = VPSMonitorWidget/VPSMonitorWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VPSMonitorWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -491,7 +487,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.widget;
 				PRODUCT_NAME = VPSMonitorWidget;
 				SKIP_INSTALL = YES;
@@ -502,9 +498,9 @@
 		700000020000000000000007 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -515,9 +511,9 @@
 		700000020000000000000008 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lampardrodgers.vpsmonitor.ios.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
