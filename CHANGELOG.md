@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## ios-v0.1.3 - 2027-01-01
+
+- 重构主页服务器列表为 `ScrollView` + `LazyVStack` 卡片流并增加按压反馈，消除系统列表样式限制。
+- 新增丝滑拖拽排序模式（`SmoothReorderListView`）：支持按住右侧 `≡` 手柄即时拖动或长按卡片拖动，带卡片高亮放大、弹簧实时换位与触觉反馈，松手后自动持久化并同步 iCloud 排序。
+- 更新应用图标，并在 `Info.plist` 中声明 `ITSAppUsesNonExemptEncryption = false` 以简化 TestFlight 出口合规提交。
+
 ## ios-v0.1.2 - 2026-12-31
 
 - 小号（Small）桌面小组件升级为紧凑展示最多 3 台 VPS（含国旗、完整名称、百分比、进度条与 `已用/总额`），彻底消除留白并减少名称截断。

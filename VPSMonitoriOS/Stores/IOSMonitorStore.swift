@@ -547,8 +547,12 @@ final class IOSMonitorStore: ObservableObject {
     func moveInstances(from sourceOffsets: IndexSet, to destination: Int) {
         var current = instances
         current.move(fromOffsets: sourceOffsets, toOffset: destination)
-        instances = current
-        order = current.map(\.id)
+        commitInstanceOrder(current)
+    }
+
+    func commitInstanceOrder(_ ordered: [MonitoredInstance]) {
+        instances = ordered
+        order = ordered.map(\.id)
         defaults.set(order, forKey: SharedDefaultsKeys.instanceOrder)
         syncSnapshot.order = order
         syncSnapshot.orderUpdatedAt = .now
