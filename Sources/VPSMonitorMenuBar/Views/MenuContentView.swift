@@ -216,13 +216,26 @@ struct MenuContentView: View {
         HStack(spacing: 8) {
             statusFilterLink
             providerFilterLink
+            trafficSelectionLink
+        }
+    }
+
+    private var trafficSelectionLink: some View {
+        let chosen = store.trafficSelection.map { ids in store.instances.count { ids.contains($0.id) } }
+        return NavigationLink {
+            TrafficSelectionView(store: store)
+        } label: {
             SummaryCell(
-                title: "流量",
-                value: trafficLabel,
-                symbol: "arrow.up.arrow.down",
-                color: .blue
+                title: chosen.map { "流量 · \($0) 台" } ?? "流量",
+                value: chosen == 0 ? "未选择" : trafficLabel,
+                symbol: chosen == nil ? "arrow.up.arrow.down" : "line.3.horizontal.decrease.circle.fill",
+                color: .blue,
+                showsDisclosure: true
             )
         }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .help("选择统计哪些 VPS 的流量")
     }
 
     private var statusFilterLink: some View {

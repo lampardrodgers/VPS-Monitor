@@ -30,6 +30,49 @@ final class MonitorStorePreferencesTests: XCTestCase {
         XCTAssertEqual(calendar.component(.day, from: march), 31)
     }
 
+    func testTrafficSelectionLimitsSummaryAndPersists() throws {
+        let suiteName = "VPSMonitorMenuBarTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let instances = (1...3).map { index in
+            MonitoredInstance(
+                source: .local,
+                observation: InstanceObservation(
+                    provider: "test",
+                    instanceKey: "\(index)",
+                    displayName: "VPS \(index)",
+                    observedAt: "2030-01-01T00:00:00Z",
+                    status: "running",
+                    metrics: [:],
+                    quota: [
+                        "traffic_used_bytes": .number(Double(index)),
+                        "traffic_total_bytes": .number(Double(index * 100))
+                    ],
+                    metadata: [:]
+                )
+            )
+        }
+        defaults.set(try JSONEncoder.vpsMonitor.encode(instances), forKey: "monitor.cachedInstances.v1")
+
+        let store = MonitorStore(defaults: defaults)
+        XCTAssertNil(store.trafficSelection)
+        store.trafficExcludedIDs = [instances[1].id]
+        XCTAssertEqual(store.trafficSummary.used, 4)
+        XCTAssertEqual(store.trafficSummary.total, 400)
+
+        let reopened = MonitorStore(defaults: defaults)
+        XCTAssertEqual(reopened.trafficExcludedIDs, [instances[1].id])
+        XCTAssertEqual(reopened.trafficSummary.used, 4)
+
+        reopened.trafficExcludedIDs = Set(instances.map(\.id))
+        XCTAssertEqual(reopened.trafficSelection, [])
+        XCTAssertEqual(reopened.trafficSummary.used, 0)
+
+        reopened.trafficExcludedIDs = []
+        XCTAssertNil(MonitorStore(defaults: defaults).trafficSelection)
+    }
+
     func testAliasAndAutomaticResetPreferencesPersist() throws {
         let suiteName = "VPSMonitorMenuBarTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

@@ -69,18 +69,6 @@ struct ProviderVisibilityView: View {
     @ObservedObject var store: MonitorStore
     @Binding var hiddenInstanceIDs: Set<String>
 
-    private var groups: [(key: String, name: String, instances: [MonitoredInstance])] {
-        Dictionary(grouping: store.instances, by: { $0.observation.provider })
-            .map { key, instances in
-                (
-                    key: key,
-                    name: instances.first?.observation.providerDisplayName ?? key,
-                    instances: instances
-                )
-            }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
     var body: some View {
         VisibilityFilterPage(
             title: "供应商",
@@ -89,7 +77,7 @@ struct ProviderVisibilityView: View {
             showAll: { hiddenInstanceIDs.removeAll() },
             hideAll: { hiddenInstanceIDs = Set(store.instances.map(\.id)) }
         ) {
-            ForEach(groups, id: \.key) { group in
+            ForEach(ProviderGroup.groups(of: store.instances)) { group in
                 ProviderSelectionCard(
                     name: group.name,
                     instances: group.instances,
@@ -102,10 +90,58 @@ struct ProviderVisibilityView: View {
     }
 }
 
+/// Chooses which VPS the traffic summary adds up; the server list itself is not filtered.
+struct TrafficSelectionView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var store: MonitorStore
+
+    var body: some View {
+        VisibilityFilterPage(
+            title: "流量统计",
+            description: "选择顶部流量要统计哪些 VPS，不影响列表显示",
+            dismiss: { dismiss() },
+            showAllTitle: "全部统计",
+            hideAllTitle: "全部不选",
+            showAll: { store.trafficExcludedIDs = [] },
+            hideAll: { store.trafficExcludedIDs = Set(store.instances.map(\.id)) }
+        ) {
+            ForEach(ProviderGroup.groups(of: store.instances)) { group in
+                ProviderSelectionCard(
+                    name: group.name,
+                    instances: group.instances,
+                    store: store,
+                    hiddenInstanceIDs: $store.trafficExcludedIDs
+                )
+            }
+        }
+        .navigationTitle("流量统计")
+    }
+}
+
+private struct ProviderGroup: Identifiable {
+    let id: String
+    let name: String
+    let instances: [MonitoredInstance]
+
+    static func groups(of instances: [MonitoredInstance]) -> [ProviderGroup] {
+        Dictionary(grouping: instances, by: { $0.observation.provider })
+            .map { key, members in
+                ProviderGroup(
+                    id: key,
+                    name: members.first?.observation.providerDisplayName ?? key,
+                    instances: members
+                )
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
 private struct VisibilityFilterPage<Content: View>: View {
     let title: String
     let description: String
     let dismiss: () -> Void
+    var showAllTitle = "全部显示"
+    var hideAllTitle = "全部隐藏"
     let showAll: () -> Void
     let hideAll: () -> Void
     @ViewBuilder let content: () -> Content
@@ -137,8 +173,8 @@ private struct VisibilityFilterPage<Content: View>: View {
             ScrollView {
                 LazyVStack(spacing: 10) {
                     HStack(spacing: 8) {
-                        Button("全部显示", action: showAll)
-                        Button("全部隐藏", action: hideAll)
+                        Button(showAllTitle, action: showAll)
+                        Button(hideAllTitle, action: hideAll)
                         Spacer()
                     }
                     .buttonStyle(.bordered)

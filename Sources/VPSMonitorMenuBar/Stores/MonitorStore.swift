@@ -25,6 +25,8 @@ final class MonitorStore: ObservableObject {
     @Published private(set) var cloudSyncStatus: CloudSyncStatus
     @Published private(set) var lastCloudSyncAt: Date?
     @Published private(set) var cloudSyncSummary: CloudSyncSummary?
+    /// VPS counted in the traffic summary. nil counts every VPS, including ones added later.
+    @Published private(set) var trafficSelection: Set<String>?
 
     private var order: [String]
     private var resetDayAnchors: [String: Int]
@@ -51,6 +53,7 @@ final class MonitorStore: ObservableObject {
     private let resetDayAnchorsKey = "monitor.resetDayAnchors.v1"
     private let countryOverridesKey = "monitor.countryOverrides.v1"
     private let clearedCountryOverridesKey = "monitor.clearedCountryOverrides.v1"
+    private let trafficSelectionKey = "monitor.trafficSelection.v1"
     private let syncSnapshotKey = "monitor.cloudSyncSnapshot.v1"
     private let cloudSyncEnabledKey = "monitor.cloudSyncEnabled.v1"
     private let lastCloudSyncAtKey = "monitor.lastCloudSyncAt.v1"
@@ -113,9 +116,11 @@ final class MonitorStore: ObservableObject {
         }
         clearedCountryOverrideIDs = Set(defaults.stringArray(forKey: clearedCountryOverridesKey) ?? [])
         order = defaults.stringArray(forKey: orderKey) ?? []
+        trafficSelection = defaults.stringArray(forKey: trafficSelectionKey).map(Set.init)
 
         let legacyToStableID = Self.instanceIDMigrationMap(for: instances)
         order = Self.migrateIDs(order, using: legacyToStableID)
+        trafficSelection = trafficSelection.map { Set(Self.migrateIDs(Array($0), using: legacyToStableID)) }
         manualResetTimes = Self.migrateDictionary(manualResetTimes, using: legacyToStableID)
         instanceAliases = Self.migrateDictionary(instanceAliases, using: legacyToStableID)
         countryOverrides = Self.migrateDictionary(countryOverrides, using: legacyToStableID)
@@ -169,7 +174,30 @@ final class MonitorStore: ObservableObject {
         return (values.filter(\.ok).count, values.count)
     }
 
+    /// VPS left out of the traffic summary. Leaving none out goes back to counting everything.
+    var trafficExcludedIDs: Set<String> {
+        get {
+            guard let trafficSelection else { return [] }
+            return Set(instances.map(\.id)).subtracting(trafficSelection)
+        }
+        set {
+            let known = Set(instances.map(\.id))
+            // Keep chosen VPS that are missing right now, e.g. because their source is unreachable.
+            let missing = (trafficSelection ?? []).subtracting(known)
+            trafficSelection = newValue.isDisjoint(with: known) ? nil : known.subtracting(newValue).union(missing)
+            persistTrafficSelection()
+        }
+    }
+
     var trafficSummary: (used: Double, total: Double, unlimited: Int) {
+        if let trafficSelection {
+            let chosen = instances.filter { trafficSelection.contains($0.id) }.map(\.observation)
+            return (
+                chosen.reduce(0) { $0 + ($1.quotaNumber("traffic_used_bytes") ?? 0) },
+                chosen.reduce(0) { $0 + ($1.quotaNumber("traffic_total_bytes") ?? 0) },
+                chosen.count { $0.quota["traffic_unlimited"]?.bool == true }
+            )
+        }
         let values = summaries.values
         return (
             values.reduce(0) { $0 + $1.trafficUsedBytes },
@@ -984,6 +1012,15 @@ final class MonitorStore: ObservableObject {
         }
         defaults.set(Array(autoAdvanceResetTimeIDs).sorted(), forKey: autoAdvanceResetTimesKey)
         defaults.set(order, forKey: orderKey)
+        persistTrafficSelection()
+    }
+
+    private func persistTrafficSelection() {
+        if let trafficSelection {
+            defaults.set(trafficSelection.sorted(), forKey: trafficSelectionKey)
+        } else {
+            defaults.removeObject(forKey: trafficSelectionKey)
+        }
     }
 
     private func persistSyncSnapshot() {
@@ -1010,6 +1047,7 @@ final class MonitorStore: ObservableObject {
         guard !mapping.isEmpty else { return }
 
         order = Self.migrateIDs(order, using: mapping)
+        trafficSelection = trafficSelection.map { Set(Self.migrateIDs(Array($0), using: mapping)) }
         manualResetTimes = Self.migrateDictionary(manualResetTimes, using: mapping)
         instanceAliases = Self.migrateDictionary(instanceAliases, using: mapping)
         countryOverrides = Self.migrateDictionary(countryOverrides, using: mapping)
