@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## api-v0.4.8 - 2027-01-01
+
+- Added `GET /api/v1/widget` single-request summary + instances endpoint tailored for iOS WidgetKit and refactored shared summary aggregation into `_build_summary`.
+- Added optional Bearer Token authentication middleware (`VPSMON_API_TOKEN`) enforcing constant-time token checks for proxied external requests (`X-VPSMonitor-External`, `X-Forwarded-For`, `X-Forwarded-Proto`) with optional local enforcement via `VPSMON_API_REQUIRE_AUTH_LOCAL`, and allowed `Authorization` in CORS headers.
+- Added API unit test coverage for `/api/v1/widget` and external Bearer Token authentication.
+
 ## api-v0.4.7 - 2026-12-31
 
 - Added Bark traffic threshold notifications (`notifications.bark`) with configurable percentage tiers (default `50%`, `90%`, `100%`), `timeSensitive` priority for high-usage/exhausted alerts, and optional per-instance display aliases.

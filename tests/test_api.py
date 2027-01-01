@@ -248,6 +248,44 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(first.json()["items"][0]["metrics"]["cpu_percent"], 7.5)
         self.assertNotIn("raw", first.json()["items"][0])
 
+    def test_widget_endpoint_and_external_bearer_auth(self) -> None:
+        with patch.dict("os.environ", {"VPSMON_API_TOKEN": "top-secret-token"}, clear=False):
+            # Direct loopback (e.g. macOS SSH tunnel) without proxy headers still works.
+            local_resp = self.client.get("/api/v1/widget")
+            self.assertEqual(local_resp.status_code, 200)
+            payload = local_resp.json()
+            self.assertEqual(payload["instances_total"], 1)
+            self.assertEqual(payload["instances_online"], 1)
+            self.assertEqual(len(payload["items"]), 1)
+
+            # Proxied external request without token is rejected with 401.
+            no_auth = self.client.get(
+                "/api/v1/widget",
+                headers={"X-VPSMonitor-External": "1"},
+            )
+            self.assertEqual(no_auth.status_code, 401)
+
+            # Proxied external request with wrong token is rejected with 401.
+            wrong_auth = self.client.get(
+                "/api/v1/summary",
+                headers={
+                    "X-Forwarded-For": "203.0.113.10",
+                    "Authorization": "Bearer wrong-token",
+                },
+            )
+            self.assertEqual(wrong_auth.status_code, 401)
+
+            # Proxied external request with valid Bearer token succeeds.
+            ok_auth = self.client.get(
+                "/api/v1/widget",
+                headers={
+                    "X-VPSMonitor-External": "1",
+                    "Authorization": "Bearer top-secret-token",
+                },
+            )
+            self.assertEqual(ok_auth.status_code, 200)
+            self.assertEqual(ok_auth.json()["items"][0]["instance_key"], "vm-1")
+
 
 if __name__ == "__main__":
     unittest.main()

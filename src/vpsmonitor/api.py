@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import ipaddress
 import json
 import os
@@ -13,8 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -105,6 +107,10 @@ class SummaryResponse(BaseModel):
     traffic_total_bytes: int
 
 
+class WidgetResponse(SummaryResponse):
+    items: list[InstanceObservation]
+
+
 class RetentionSettingsResponse(BaseModel):
     history_retention_days: int
     run_retention_days: int
@@ -152,9 +158,38 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
         allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
         allow_credentials=False,
         allow_methods=["GET", "PUT", "OPTIONS"],
-        allow_headers=["Accept", "Content-Type", "Cache-Control", "Pragma"],
+        allow_headers=["Accept", "Authorization", "Content-Type", "Cache-Control", "Pragma"],
         max_age=3600,
     )
+
+    @application.middleware("http")
+    async def bearer_token_middleware(request: Request, call_next: Any) -> Response:
+        configured_token = os.getenv("VPSMON_API_TOKEN", "").strip()
+        if not configured_token or request.method == "OPTIONS":
+            return await call_next(request)
+
+        require_local = os.getenv("VPSMON_API_REQUIRE_AUTH_LOCAL", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        is_proxied_external = bool(
+            request.headers.get("x-vpsmonitor-external")
+            or request.headers.get("x-forwarded-for")
+            or request.headers.get("x-forwarded-proto")
+        )
+        if not require_local and not is_proxied_external:
+            return await call_next(request)
+
+        auth_header = request.headers.get("authorization", "").strip()
+        scheme, _, provided = auth_header.partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(provided.strip(), configured_token):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "认证失败，需要有效的 Bearer Token"},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return await call_next(request)
 
     def database_path() -> Path:
         config = load_config(selected_config)
@@ -416,31 +451,20 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
     )
     def summary() -> SummaryResponse:
         rows = _latest_rows(database_path())
-        with _connect_or_503(database_path()) as connection:
-            runs = connection.execute(
-                """
-                SELECT r.ok FROM collector_runs r
-                JOIN (
-                    SELECT provider, MAX(id) AS max_id
-                    FROM collector_runs GROUP BY provider
-                ) latest ON latest.max_id = r.id
-                """
-            ).fetchall()
-        return SummaryResponse(
-            generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
-            providers_total=len(runs),
-            providers_ok=sum(1 for row in runs if row["ok"]),
-            instances_total=len(rows),
-            instances_online=sum(1 for row in rows if _is_online(row["status"])),
-            instances_unlimited_traffic=sum(
-                1 for row in rows if row["quota"].get("traffic_unlimited") is True
-            ),
-            traffic_used_bytes=sum(
-                _integer(row["quota"].get("traffic_used_bytes")) for row in rows
-            ),
-            traffic_total_bytes=sum(
-                _integer(row["quota"].get("traffic_total_bytes")) for row in rows
-            ),
+        return _build_summary(database_path(), rows)
+
+    @application.get(
+        "/api/v1/widget",
+        response_model=WidgetResponse,
+        tags=["summary"],
+        summary="单次聚合查询总览与在线实例列表（供 iOS 小组件使用）",
+    )
+    def widget() -> WidgetResponse:
+        rows = _latest_rows(database_path())
+        overview = _build_summary(database_path(), rows)
+        return WidgetResponse(
+            **overview.model_dump(),
+            items=[InstanceObservation(**row) for row in rows],
         )
 
     @application.get(
@@ -515,6 +539,35 @@ def _connect_or_503(path: Path) -> Iterator[sqlite3.Connection]:
         yield connection
     finally:
         connection.close()
+
+
+def _build_summary(path: Path, rows: list[dict[str, Any]]) -> SummaryResponse:
+    with _connect_or_503(path) as connection:
+        runs = connection.execute(
+            """
+            SELECT r.ok FROM collector_runs r
+            JOIN (
+                SELECT provider, MAX(id) AS max_id
+                FROM collector_runs GROUP BY provider
+            ) latest ON latest.max_id = r.id
+            """
+        ).fetchall()
+    return SummaryResponse(
+        generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        providers_total=len(runs),
+        providers_ok=sum(1 for row in runs if row["ok"]),
+        instances_total=len(rows),
+        instances_online=sum(1 for row in rows if _is_online(row["status"])),
+        instances_unlimited_traffic=sum(
+            1 for row in rows if row["quota"].get("traffic_unlimited") is True
+        ),
+        traffic_used_bytes=sum(
+            _integer(row["quota"].get("traffic_used_bytes")) for row in rows
+        ),
+        traffic_total_bytes=sum(
+            _integer(row["quota"].get("traffic_total_bytes")) for row in rows
+        ),
+    )
 
 
 def _latest_rows(path: Path, *, include_removed: bool = False) -> list[dict[str, Any]]:
