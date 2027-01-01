@@ -54,8 +54,11 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
     func makeUIView(context: Context) -> UICollectionView {
         let layout = Self.makeLayout(isCompact: isCompactReorderMode)
         let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
-        collectionView.backgroundColor = .systemGroupedBackground
+        collectionView.backgroundColor = .clear
         collectionView.alwaysBounceVertical = true
+        if #available(iOS 26.0, *) {
+            collectionView.topEdgeEffect.style = .soft
+        }
         collectionView.contentInsetAdjustmentBehavior = .automatic
         collectionView.keyboardDismissMode = .onDrag
         collectionView.dataSource = context.coordinator
@@ -117,7 +120,7 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
                 let item = NSCollectionLayoutItem(layoutSize: itemSize)
                 let group = NSCollectionLayoutGroup.vertical(layoutSize: itemSize, subitems: [item])
                 let section = NSCollectionLayoutSection(group: group)
-                section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16)
+                section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16)
                 return section
             } else {
                 let estimatedHeight: CGFloat = isCompact ? 66 : 122
@@ -201,12 +204,12 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
                 collectionView?.reloadData()
             } else {
                 UIView.performWithoutAnimation {
-                    if itemsChanged && headerChanged {
-                        collectionView?.reloadData()
-                    } else if itemsChanged {
+                    if itemsChanged {
                         collectionView?.reloadSections(IndexSet(integer: 1))
-                    } else if headerChanged {
-                        collectionView?.reloadSections(IndexSet(integer: 0))
+                    }
+                    if headerChanged {
+                        // Update the header in place: reloading it would drop the search field's focus.
+                        collectionView?.reconfigureItems(at: [IndexPath(item: 0, section: 0)])
                     }
                 }
             }
@@ -253,8 +256,17 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
             pendingEndRefreshOnRelease = false
             if pendingReloadAfterRefresh {
                 pendingReloadAfterRefresh = false
+                guard let cv = collectionView else { return }
+                let wasAtTop = !cv.isDragging && !cv.isTracking
+                    && cv.contentOffset.y < -cv.adjustedContentInset.top + 24
                 UIView.performWithoutAnimation {
-                    collectionView?.reloadData()
+                    cv.reloadData()
+                    cv.layoutIfNeeded()
+                    // The bounce-back may still be animating. Unlike assigning contentOffset, this cancels it,
+                    // so the list cannot drift a few points past the top after the reload.
+                    if wasAtTop {
+                        cv.setContentOffset(CGPoint(x: cv.contentOffset.x, y: -cv.adjustedContentInset.top), animated: false)
+                    }
                 }
             }
         }
@@ -353,7 +365,7 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
         }
 
         private func applyLiftStyle(to cell: UICollectionViewCell, lifted: Bool) {
-            let cornerRadius: CGFloat = 14
+            let cornerRadius = ServerCardView.cornerRadius
             let isDark = cell.traitCollection.userInterfaceStyle == .dark
             cell.backgroundColor = .clear
             cell.layer.masksToBounds = false
@@ -420,7 +432,7 @@ struct ReorderableServerCollectionView<Header: View>: UIViewRepresentable {
             cell.accessibilityIdentifier = "server-card-\(indexPath.item)"
             cell.backgroundColor = .clear
             cell.contentView.backgroundColor = .clear
-            cell.contentView.layer.cornerRadius = 14
+            cell.contentView.layer.cornerRadius = ServerCardView.cornerRadius
             cell.contentView.layer.cornerCurve = .continuous
             cell.contentView.layer.masksToBounds = true
             cell.contentView.layer.borderWidth = 0
@@ -574,7 +586,7 @@ private struct CompactReorderCardView: View {
         .frame(maxWidth: .infinity)
         .background(
             Color(.secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            in: RoundedRectangle(cornerRadius: ServerCardView.cornerRadius, style: .continuous)
         )
     }
 }

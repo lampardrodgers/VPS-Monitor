@@ -29,6 +29,11 @@ final class ReorderAndRefreshUITests: XCTestCase {
         let thirdCard = app.staticTexts[thirdName].firstMatch
         print("INITIAL ORDER: \(ordered.map { "\($0)=\(Int(app.staticTexts[$0].firstMatch.frame.minY))" }.joined(separator: ", "))")
 
+        // Resting positions at launch. Dragging near the bottom edge auto-scrolls the list, so positions measured
+        // after the drag are not a valid baseline for "returned to the top".
+        let topBeforeRefresh = collection.cells.element(boundBy: 0).frame.minY
+        let firstCardBeforeRefresh = firstCard.frame.minY
+
         // 1. Test real long-press drag reorder directly on the main screen (hold 0.50s, drag top card down past 3rd card)
         let startCoord = firstCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let endCoord = thirdCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
@@ -43,8 +48,6 @@ final class ReorderAndRefreshUITests: XCTestCase {
         try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/uitest_1_after_main_drag.png"))
 
         // 2a. Test normal pull-to-refresh smoothness and confirm it does NOT get stuck halfway
-        let topBeforeRefresh = collection.cells.element(boundBy: 0).frame.minY
-        let firstCardBeforeRefresh = app.staticTexts[secondName].firstMatch.frame.minY
         let pullStart = collection.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
         let pullEnd = collection.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68))
         pullStart.press(forDuration: 0.05, thenDragTo: pullEnd, withVelocity: .default, thenHoldForDuration: 0.1)
@@ -73,9 +76,10 @@ final class ReorderAndRefreshUITests: XCTestCase {
         backButton.tap()
         XCTAssertTrue(collection.waitForExistence(timeout: 4), "Should return to server list")
 
-        // 4. Test tapping '排序' button -> compact reorder mode -> drag firstName back to top via right grip handle
-        let sortButton = app.navigationBars.buttons["排序"].firstMatch
-        XCTAssertTrue(sortButton.waitForExistence(timeout: 4), "排序 button must exist")
+        // 4. Test the '拖动排序' menu item -> compact reorder mode -> drag firstName back to top via right grip handle
+        app.navigationBars.buttons["更多"].firstMatch.tap()
+        let sortButton = app.buttons["拖动排序"].firstMatch
+        XCTAssertTrue(sortButton.waitForExistence(timeout: 4), "拖动排序 menu item must exist")
         sortButton.tap()
 
         let reorderCollection = app.collectionViews["reorderCollectionView"]

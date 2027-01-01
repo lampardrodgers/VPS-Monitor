@@ -5,95 +5,64 @@ import WidgetKit
 struct VPSWidgetEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot
-    let sortMode: WidgetSortMode
-    let selectedIDs: [String]
-    let onlyShowSelected: Bool
-    let headerTrafficScope: WidgetHeaderTrafficScope
-    let isConfigured: Bool
-    let isOfflineFallback: Bool
+    let preferences: WidgetPreferences
+    var isConfigured = true
+    var isOfflineFallback = false
 }
 
 struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
+    /// A snapshot the app saved this recently is shown as is, so refreshing or changing settings
+    /// in the app updates the widget at once instead of waiting for another network request.
+    private static let freshSnapshotAge: TimeInterval = 5 * 60
+
     func placeholder(in context: Context) -> VPSWidgetEntry {
-        VPSWidgetEntry(
-            date: .now,
-            snapshot: .placeholder,
-            sortMode: .highestTraffic,
-            selectedIDs: [],
-            onlyShowSelected: false,
-            headerTrafficScope: .allVPS,
-            isConfigured: true,
-            isOfflineFallback: false
-        )
+        VPSWidgetEntry(date: .now, snapshot: savedSnapshot ?? .placeholder, preferences: .load())
     }
 
     func snapshot(for configuration: VPSWidgetConfigurationIntent, in context: Context) async -> VPSWidgetEntry {
-        if context.isPreview {
-            return placeholder(in: context)
+        let preferences = configuration.resolvedPreferences()
+        if let saved = savedSnapshot {
+            return VPSWidgetEntry(date: .now, snapshot: saved, preferences: preferences)
         }
-        let cached = WidgetSnapshotCache.load() ?? .placeholder
-        let selectedIDs = configuration.selectedInstances?.map(\.id) ?? []
+        if context.isPreview {
+            // Widget gallery before the app has any data: show samples.
+            return VPSWidgetEntry(date: .now, snapshot: .placeholder, preferences: WidgetPreferences())
+        }
         return VPSWidgetEntry(
             date: .now,
-            snapshot: cached,
-            sortMode: configuration.sortMode.coreMode,
-            selectedIDs: selectedIDs,
-            onlyShowSelected: configuration.onlyShowSelected,
-            headerTrafficScope: configuration.headerTrafficScope.coreScope,
-            isConfigured: !loadEnabledSources().isEmpty || WidgetSnapshotCache.load() != nil,
-            isOfflineFallback: false
+            snapshot: .empty,
+            preferences: preferences,
+            isConfigured: !loadEnabledSources().isEmpty
         )
     }
 
     func timeline(for configuration: VPSWidgetConfigurationIntent, in context: Context) async -> Timeline<VPSWidgetEntry> {
         let now = Date.now
-        let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
+        let nextRefresh = now.addingTimeInterval(15 * 60)
         let sources = loadEnabledSources()
-        let selectedIDs = configuration.selectedInstances?.map(\.id) ?? []
-        let scope = configuration.headerTrafficScope.coreScope
+        let saved = savedSnapshot
+        var entry = VPSWidgetEntry(
+            date: now,
+            snapshot: saved ?? .empty,
+            preferences: configuration.resolvedPreferences()
+        )
 
         if sources.isEmpty {
-            let cached = WidgetSnapshotCache.load()
-            let entry = VPSWidgetEntry(
-                date: now,
-                snapshot: cached ?? .placeholder,
-                sortMode: configuration.sortMode.coreMode,
-                selectedIDs: selectedIDs,
-                onlyShowSelected: configuration.onlyShowSelected,
-                headerTrafficScope: scope,
-                isConfigured: cached != nil,
-                isOfflineFallback: false
-            )
-            return Timeline(entries: [entry], policy: .after(nextRefresh))
-        }
-
-        if let fresh = await fetchFreshSnapshot(from: sources) {
+            entry.isConfigured = saved != nil
+        } else if let saved, abs(now.timeIntervalSince(saved.generatedAt)) < Self.freshSnapshotAge {
+            // Already up to date.
+        } else if let fresh = await fetchFreshSnapshot(from: sources) {
             WidgetSnapshotCache.save(fresh)
-            let entry = VPSWidgetEntry(
-                date: now,
-                snapshot: fresh,
-                sortMode: configuration.sortMode.coreMode,
-                selectedIDs: selectedIDs,
-                onlyShowSelected: configuration.onlyShowSelected,
-                headerTrafficScope: scope,
-                isConfigured: true,
-                isOfflineFallback: false
-            )
-            return Timeline(entries: [entry], policy: .after(nextRefresh))
+            entry = VPSWidgetEntry(date: now, snapshot: fresh, preferences: entry.preferences)
+        } else {
+            entry.isOfflineFallback = true
         }
-
-        let fallback = WidgetSnapshotCache.load() ?? .placeholder
-        let entry = VPSWidgetEntry(
-            date: now,
-            snapshot: fallback,
-            sortMode: configuration.sortMode.coreMode,
-            selectedIDs: selectedIDs,
-            onlyShowSelected: configuration.onlyShowSelected,
-            headerTrafficScope: scope,
-            isConfigured: true,
-            isOfflineFallback: true
-        )
         return Timeline(entries: [entry], policy: .after(nextRefresh))
+    }
+
+    private var savedSnapshot: WidgetSnapshot? {
+        guard let saved = WidgetSnapshotCache.load(), !saved.items.isEmpty else { return nil }
+        return saved
     }
 
     private func loadEnabledSources() -> [MonitorSource] {
@@ -150,10 +119,10 @@ struct VPSWidgetTimelineProvider: AppIntentTimelineProvider {
 
         guard succeeded > 0 else { return nil }
 
-        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         let orderedInstances = collected.sorted { lhs, rhs in
-            let lRank = rank[lhs.id] ?? Int.max
-            let rRank = rank[rhs.id] ?? Int.max
+            let lRank = rank[lhs.id] ?? matchSuffix(lhs.providerInstanceKey, in: rank) ?? Int.max
+            let rRank = rank[rhs.id] ?? matchSuffix(rhs.providerInstanceKey, in: rank) ?? Int.max
             if lRank != rRank { return lRank < rRank }
             return lhs.observation.displayName.localizedStandardCompare(rhs.observation.displayName) == .orderedAscending
         }

@@ -104,7 +104,33 @@ struct VPSMonitorCoreTests {
 
     @Test("WidgetSnapshot sorts by highest traffic or custom order with pinned item first")
     func widgetSorting() {
-        let snapshot = WidgetSnapshot.placeholder
+        func item(_ id: String, _ name: String, used: Double, total: Double) -> WidgetInstanceItem {
+            WidgetInstanceItem(
+                id: id,
+                provider: "test",
+                instanceKey: "key-\(id)",
+                displayName: name,
+                providerDisplayName: "Test",
+                state: .online,
+                trafficUsedBytes: used,
+                trafficTotalBytes: total
+            )
+        }
+        let snapshot = WidgetSnapshot(
+            generatedAt: .now,
+            providersOk: 1,
+            providersTotal: 1,
+            instancesOnline: 3,
+            instancesTotal: 3,
+            instancesUnlimitedTraffic: 0,
+            trafficUsedBytes: 0,
+            trafficTotalBytes: 0,
+            items: [
+                item("placeholder-1", "BandwagonHost", used: 780, total: 2_000),
+                item("placeholder-2", "1313SanJose", used: 2_400, total: 12_100),
+                item("placeholder-3", "66ATT", used: 340, total: 2_000)
+            ]
+        )
         let highest = snapshot.sortedItems(mode: .highestTraffic)
         #expect(highest.first?.displayName == "BandwagonHost")
 
@@ -193,6 +219,61 @@ struct VPSMonitorCoreTests {
         #expect(summary.instancesOnline == 1)
         #expect(instances.count == 1)
         #expect(instances.first?.observation.displayName == "BandwagonHost")
+    }
+
+    @Test("Widget layout shows every VPS that fits instead of a fixed number")
+    func widgetLayoutAdaptsToSizeAndCount() {
+        // Few items: the roomiest single-column style.
+        let few = WidgetLayoutPlan(size: .large, listHeight: 275, itemCount: 5)
+        #expect(few.rowStyle == .regular)
+        #expect(few.columns == 1)
+        #expect(few.visibleCount == 5)
+
+        // 14 VPS all fit in a large widget, using two columns.
+        let large = WidgetLayoutPlan(size: .large, listHeight: 275, itemCount: 14)
+        #expect(large.columns == 2)
+        #expect(large.visibleCount == 14)
+        #expect(large.hiddenCount == 0)
+
+        // Smaller widgets show what fits and report the rest.
+        let medium = WidgetLayoutPlan(size: .medium, listHeight: 112, itemCount: 14)
+        #expect(medium.visibleCount == 10)
+        #expect(medium.hiddenCount == 4)
+        let small = WidgetLayoutPlan(size: .small, listHeight: 112, itemCount: 14)
+        #expect(small.visibleCount == 5)
+
+        // Rows never overflow the space they were given.
+        for size in [WidgetLayoutPlan.Size.small, .medium, .large] {
+            for height in stride(from: 70.0, through: 320.0, by: 10) {
+                for count in 0...40 {
+                    let plan = WidgetLayoutPlan(size: size, listHeight: height, itemCount: count)
+                    let rows = Double(plan.rowsPerColumn)
+                    let used = rows * plan.rowStyle.height + max(0, rows - 1) * plan.rowSpacing
+                    #expect(used <= height + 0.001)
+                    #expect(plan.visibleCount + plan.hiddenCount == count)
+                    #expect(plan.visibleCount <= plan.rowsPerColumn * plan.columns)
+                }
+            }
+        }
+    }
+
+    @Test("Widget preferences persist and migrate the legacy sort setting")
+    func widgetPreferencesPersist() throws {
+        let suite = "VPSMonitorCoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(WidgetSortMode.customOrder.rawValue, forKey: SharedDefaultsKeys.widgetDefaultSort)
+        #expect(WidgetPreferences.load(defaults: defaults) == WidgetPreferences(sortMode: .customOrder))
+
+        let saved = WidgetPreferences(
+            sortMode: .highestTraffic,
+            headerTrafficScope: .displayedVPS,
+            selectedIDs: ["b", "a"],
+            onlyShowSelected: false
+        )
+        saved.save(defaults: defaults)
+        #expect(WidgetPreferences.load(defaults: defaults) == saved)
     }
 
     @Test("CloudSyncMerger preserves explicit flags and merges newer preferences")

@@ -183,63 +183,62 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         sortedItems(mode: mode, selectedIDs: pinnedID.map { [$0] } ?? [], onlyShowSelected: false)
     }
 
-    public static let placeholder = WidgetSnapshot(
-        generatedAt: .now,
-        providersOk: 8,
-        providersTotal: 8,
-        instancesOnline: 14,
-        instancesTotal: 14,
-        instancesUnlimitedTraffic: 1,
-        trafficUsedBytes: 1_850_000_000_000,
-        trafficTotalBytes: 79_300_000_000_000,
-        items: [
+    /// Real but empty snapshot, for when there is nothing to show yet.
+    public static let empty = WidgetSnapshot(
+        generatedAt: .distantPast,
+        providersOk: 0,
+        providersTotal: 0,
+        instancesOnline: 0,
+        instancesTotal: 0,
+        instancesUnlimitedTraffic: 0,
+        trafficUsedBytes: 0,
+        trafficTotalBytes: 0,
+        items: []
+    )
+
+    /// Sample data, only for the widget gallery before the app has any data of its own.
+    /// Holds enough items to fill every widget size.
+    public static let placeholder: WidgetSnapshot = {
+        let samples: [(name: String, country: String, usedGB: Double, totalGB: Double)] = [
+            ("Los Angeles", "US", 780, 2_000),
+            ("Tokyo", "JP", 1_240, 4_000),
+            ("San Jose", "US", 2_400, 12_000),
+            ("Frankfurt", "DE", 860, 1_000),
+            ("London", "GB", 340, 2_000),
+            ("Singapore", "SG", 610, 1_000),
+            ("Hong Kong", "HK", 190, 500),
+            ("Seoul", "KR", 420, 1_500),
+            ("Amsterdam", "NL", 95, 3_000),
+            ("Sydney", "AU", 260, 1_000)
+        ]
+        let gigabyte = 1_073_741_824.0
+        let items = samples.enumerated().map { index, sample in
             WidgetInstanceItem(
-                id: "placeholder-1",
-                provider: "bandwagon",
-                instanceKey: "bwg-1",
-                displayName: "BandwagonHost",
-                providerDisplayName: "BandwagonHost",
-                countryCode: "US",
+                id: "placeholder-\(index)",
+                provider: "sample",
+                instanceKey: "sample-\(index)",
+                displayName: sample.name,
+                providerDisplayName: "示例",
+                countryCode: sample.country,
                 state: .online,
-                trafficUsedBytes: 780_000_000_000,
-                trafficTotalBytes: 2_000_000_000_000,
-                trafficResetAt: Calendar.current.date(byAdding: .day, value: 11, to: .now),
-                cpuPercent: 4.2,
-                memoryPercent: 24.5,
-                observedAt: .now
-            ),
-            WidgetInstanceItem(
-                id: "placeholder-2",
-                provider: "greencloud",
-                instanceKey: "gc-1",
-                displayName: "1313SanJose",
-                providerDisplayName: "GreenCloud",
-                countryCode: "US",
-                state: .online,
-                trafficUsedBytes: 2_400_000_000_000,
-                trafficTotalBytes: 12_100_000_000_000,
-                trafficResetAt: Calendar.current.date(byAdding: .day, value: 26, to: .now),
-                cpuPercent: 0.9,
-                memoryPercent: 18.0,
-                observedAt: .now
-            ),
-            WidgetInstanceItem(
-                id: "placeholder-3",
-                provider: "666clouds",
-                instanceKey: "66-1",
-                displayName: "66ATT",
-                providerDisplayName: "六六云",
-                countryCode: "US",
-                state: .online,
-                trafficUsedBytes: 340_000_000_000,
-                trafficTotalBytes: 2_000_000_000_000,
-                trafficResetAt: Calendar.current.date(byAdding: .day, value: 23, to: .now),
-                cpuPercent: 1.5,
-                memoryPercent: 15.2,
+                trafficUsedBytes: sample.usedGB * gigabyte,
+                trafficTotalBytes: sample.totalGB * gigabyte,
+                trafficResetAt: Calendar.current.date(byAdding: .day, value: 5 + index * 2, to: .now),
                 observedAt: .now
             )
-        ]
-    )
+        }
+        return WidgetSnapshot(
+            generatedAt: .now,
+            providersOk: 4,
+            providersTotal: 4,
+            instancesOnline: items.count,
+            instancesTotal: items.count,
+            instancesUnlimitedTraffic: 0,
+            trafficUsedBytes: items.reduce(0) { $0 + ($1.trafficUsedBytes ?? 0) },
+            trafficTotalBytes: items.reduce(0) { $0 + ($1.trafficTotalBytes ?? 0) },
+            items: items
+        )
+    }()
 }
 
 /// Optional server-side compact endpoint payload (`GET /api/v1/widget`), with graceful fallback

@@ -1,191 +1,170 @@
 import SwiftUI
 import VPSMonitorCore
 
+/// Widget settings: every change is saved at once and applied to the widgets on the home screen.
 struct WidgetPreviewView: View {
     @ObservedObject var store: IOSMonitorStore
-    @State private var sortMode: WidgetSortMode = .highestTraffic
-    @State private var headerTrafficScope: WidgetHeaderTrafficScope = .allVPS
-    @State private var selectedIDs: [String] = []
-    @State private var onlyShowSelected = true
     @State private var isShowingPicker = false
 
-    private var liveSnapshot: WidgetSnapshot {
-        WidgetSnapshotCache.load() ?? .placeholder
-    }
+    private var preferences: WidgetPreferences { store.widgetPreferences }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                controlsCard
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(onlyShowSelected && selectedIDs.count == 1
-                         ? "小号（Small · 单节点专注）& 锁屏小组件"
-                         : "小号（Small · 最多 3 台）& 锁屏小组件")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    HStack(alignment: .top, spacing: 14) {
-                        widgetCard(width: 164, height: 164, padding: 11) {
-                            VPSWidgetContentView(
-                                snapshot: liveSnapshot,
-                                sortMode: sortMode,
-                                selectedIDs: selectedIDs,
-                                onlyShowSelected: onlyShowSelected,
-                                headerTrafficScope: headerTrafficScope,
-                                isConfigured: true,
-                                style: .small
-                            )
-                        }
-
-                        VStack(alignment: .leading, spacing: 12) {
-                            VPSWidgetContentView(
-                                snapshot: liveSnapshot,
-                                sortMode: sortMode,
-                                selectedIDs: selectedIDs,
-                                onlyShowSelected: onlyShowSelected,
-                                headerTrafficScope: headerTrafficScope,
-                                isConfigured: true,
-                                style: .circular
-                            )
-                            .frame(width: 64, height: 64)
-                            .padding(8)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-                            VPSWidgetContentView(
-                                snapshot: liveSnapshot,
-                                sortMode: sortMode,
-                                selectedIDs: selectedIDs,
-                                onlyShowSelected: onlyShowSelected,
-                                headerTrafficScope: headerTrafficScope,
-                                isConfigured: true,
-                                style: .rectangular
-                            )
-                            .frame(width: 164, height: 62)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        }
+        let snapshot = WidgetSnapshotCache.load().flatMap { $0.items.isEmpty ? nil : $0 } ?? .placeholder
+        Form {
+            Section {
+                Picker("排序方式", selection: $store.widgetPreferences.sortMode) {
+                    ForEach(WidgetSortMode.allCases, id: \.self) { mode in
+                        Text(mode.title).tag(mode)
                     }
                 }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("中号（Medium · 最多 4 台）")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    widgetCard(width: nil, height: 166) {
-                        VPSWidgetContentView(
-                            snapshot: liveSnapshot,
-                            sortMode: sortMode,
-                            selectedIDs: selectedIDs,
-                            onlyShowSelected: onlyShowSelected,
-                            headerTrafficScope: headerTrafficScope,
-                            isConfigured: true,
-                            style: .medium
-                        )
+                Picker("右上角流量", selection: $store.widgetPreferences.headerTrafficScope) {
+                    ForEach(WidgetHeaderTrafficScope.allCases, id: \.self) { scope in
+                        Text(scope.title).tag(scope)
                     }
                 }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("大号（Large · 最多 8 台）")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    widgetCard(width: nil, height: 358) {
-                        VPSWidgetContentView(
-                            snapshot: liveSnapshot,
-                            sortMode: sortMode,
-                            selectedIDs: selectedIDs,
-                            onlyShowSelected: onlyShowSelected,
-                            headerTrafficScope: headerTrafficScope,
-                            isConfigured: true,
-                            style: .large
-                        )
-                    }
-                }
-            }
-            .padding(16)
-        }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle("小组件样式预览")
-        .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $isShowingPicker) {
-            WidgetInstanceMultiPickerSheet(
-                items: liveSnapshot.items,
-                selectedIDs: $selectedIDs
-            )
-        }
-        .onAppear {
-            sortMode = store.widgetDefaultSort
-        }
-    }
-
-    private var controlsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Picker("排序方式", selection: $sortMode) {
-                ForEach(WidgetSortMode.allCases, id: \.self) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            Picker("右上角流量统计", selection: $headerTrafficScope) {
-                ForEach(WidgetHeaderTrafficScope.allCases, id: \.self) { scope in
-                    Text(scope.shortTitle).tag(scope)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            HStack {
                 Button {
                     isShowingPicker = true
                 } label: {
-                    Label(
-                        selectedIDs.isEmpty ? "指定要展示的 VPS（多选）" : "已指定 \(selectedIDs.count) 台 VPS",
-                        systemImage: "checklist"
-                    )
-                    .font(.subheadline.weight(.medium))
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                if !selectedIDs.isEmpty {
-                    Button("清空") {
-                        selectedIDs = []
+                    HStack {
+                        Text("显示的 VPS")
+                            .foregroundStyle(Color.primary)
+                        Spacer()
+                        Text(preferences.selectedIDs.isEmpty ? "全部" : "已选 \(preferences.selectedIDs.count) 台")
+                            .foregroundStyle(Color.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color(.tertiaryLabel))
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 }
-
-                Spacer()
+                .accessibilityIdentifier("widgetInstancePicker")
+                if !preferences.selectedIDs.isEmpty {
+                    Toggle("只显示选中的 VPS", isOn: $store.widgetPreferences.onlyShowSelected)
+                }
+            } header: {
+                Text("显示方案")
+            } footer: {
+                let saved = "修改后自动保存并应用到桌面。需要某个小组件与众不同时，长按它选择「编辑小组件」单独设置。"
+                Text(preferences.selectedIDs.isEmpty ? saved : "选中的 VPS 按勾选顺序排在最前。" + saved)
             }
 
-            if !selectedIDs.isEmpty {
-                Toggle("仅显示指定节点（关闭则其余按排序补齐）", isOn: $onlyShowSelected)
-                    .font(.caption)
-            } else {
-                Text("添加到桌面后，长按任意小组件点「编辑小组件」即可独立多选 VPS，并切换右上角显示全部总流量或仅统计展示中的节点流量。")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            Section {
+                WidgetUpdateButton(store: store)
+            }
+
+            Section("预览") {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .top, spacing: 14) {
+                        preview(snapshot, style: .small, title: "小号", width: 164, height: 164)
+                        VStack(alignment: .leading, spacing: 12) {
+                            lockScreenPreview(snapshot, style: .circular)
+                                .frame(width: 64, height: 64)
+                            lockScreenPreview(snapshot, style: .rectangular)
+                                .frame(height: 62)
+                        }
+                        .padding(.top, 22)
+                    }
+                    preview(snapshot, style: .medium, title: "中号", width: nil, height: 164)
+                    preview(snapshot, style: .large, title: "大号", width: nil, height: 362)
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
+                .listRowBackground(Color.clear)
             }
         }
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .navigationTitle("小组件设置")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $isShowingPicker) {
+            WidgetInstanceMultiPickerSheet(
+                items: snapshot.items,
+                selectedIDs: $store.widgetPreferences.selectedIDs
+            )
+        }
     }
 
-    private func widgetCard<Content: View>(
+    private func preview(
+        _ snapshot: WidgetSnapshot,
+        style: VPSWidgetContentView.LayoutStyle,
+        title: String,
         width: CGFloat?,
-        height: CGFloat,
-        padding: CGFloat = 13,
-        @ViewBuilder content: () -> Content
+        height: CGFloat
     ) -> some View {
-        content()
-            .padding(padding)
-            .frame(maxWidth: width ?? .infinity)
-            .frame(width: width, height: height)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 14)
+            VPSWidgetContentView(snapshot: snapshot, preferences: preferences, style: style)
+                .padding(style.contentPadding)
+                .frame(maxWidth: width ?? .infinity)
+                .frame(width: width, height: height)
+                .background(
+                    Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+                )
+        }
+    }
+
+    private func lockScreenPreview(
+        _ snapshot: WidgetSnapshot,
+        style: VPSWidgetContentView.LayoutStyle
+    ) -> some View {
+        VPSWidgetContentView(snapshot: snapshot, preferences: preferences, style: style)
+            .padding(8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 Color(.secondarySystemGroupedBackground),
-                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
             )
-            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+    }
+}
+
+/// "Update now" row that shows progress and then what happened.
+struct WidgetUpdateButton: View {
+    @ObservedObject var store: IOSMonitorStore
+
+    var body: some View {
+        Button {
+            Task { await store.updateWidgetsNow() }
+        } label: {
+            HStack {
+                Label(
+                    store.widgetUpdate == .updating ? "正在更新…" : "立即更新小组件",
+                    systemImage: "arrow.triangle.2.circlepath"
+                )
+                Spacer()
+                if store.widgetUpdate == .updating {
+                    ProgressView()
+                }
+            }
+        }
+        .disabled(store.widgetUpdate == .updating)
+        .sensoryFeedback(trigger: store.widgetUpdate) { _, state in
+            switch state {
+            case .updated: .success
+            case .failed: .error
+            case .idle, .updating: nil
+            }
+        }
+
+        switch store.widgetUpdate {
+        case .idle, .updating:
+            EmptyView()
+        case let .updated(message):
+            resultRow(message, symbol: "checkmark.circle.fill", color: .green)
+        case let .failed(message):
+            resultRow(message, symbol: "exclamationmark.triangle.fill", color: .orange)
+        }
+    }
+
+    private func resultRow(_ message: String, symbol: String, color: Color) -> some View {
+        Label {
+            Text(message)
+                .foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+        }
+        .font(.footnote)
+        .accessibilityIdentifier("widgetUpdateResult")
     }
 }
 
@@ -234,7 +213,7 @@ private struct WidgetInstanceMultiPickerSheet: View {
                         }
                     }
                 } footer: {
-                    Text("按点击顺序排列，可只选 1 台（小号小组件将自动切换为单节点大字专注样式），或选 2~8 台。")
+                    Text("按点击顺序排列。只选 1 台时，小号小组件会用大字单独展示它。")
                 }
             }
             .navigationTitle("指定展示的 VPS")

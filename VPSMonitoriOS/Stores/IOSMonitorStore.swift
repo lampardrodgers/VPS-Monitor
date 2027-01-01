@@ -23,6 +23,13 @@ enum ServerSortOption: String, CaseIterable, Identifiable {
     }
 }
 
+enum WidgetUpdateState: Equatable {
+    case idle
+    case updating
+    case updated(String)
+    case failed(String)
+}
+
 @MainActor
 final class IOSMonitorStore: ObservableObject {
     @Published private(set) var sources: [MonitorSource]
@@ -44,9 +51,11 @@ final class IOSMonitorStore: ObservableObject {
     @Published private(set) var cloudSyncStatus: CloudSyncStatus
     @Published private(set) var lastCloudSyncAt: Date?
     @Published private(set) var cloudSyncSummary: CloudSyncSummary?
-    @Published var widgetDefaultSort: WidgetSortMode {
+    @Published private(set) var widgetUpdate: WidgetUpdateState = .idle
+    @Published var widgetPreferences: WidgetPreferences {
         didSet {
-            defaults.set(widgetDefaultSort.rawValue, forKey: SharedDefaultsKeys.widgetDefaultSort)
+            guard widgetPreferences != oldValue else { return }
+            widgetPreferences.save(defaults: defaults)
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -100,8 +109,6 @@ final class IOSMonitorStore: ObservableObject {
             .flatMap { try? JSONDecoder.vpsMonitor.decode([String: String].self, from: $0) } ?? [:]
         let loadedClearedCountries = Set(defaults.stringArray(forKey: SharedDefaultsKeys.clearedCountryOverrides) ?? [])
         let loadedOrder = defaults.stringArray(forKey: SharedDefaultsKeys.instanceOrder) ?? []
-        let loadedWidgetSort = defaults.string(forKey: SharedDefaultsKeys.widgetDefaultSort)
-            .flatMap(WidgetSortMode.init(rawValue:)) ?? .highestTraffic
         let loadedSyncSnapshot: CloudSyncSnapshot = defaults.data(forKey: SharedDefaultsKeys.syncSnapshot)
             .flatMap { try? Self.syncDecoder.decode(CloudSyncSnapshot.self, from: $0) }
             ?? CloudSyncSnapshot.bootstrap(
@@ -131,7 +138,8 @@ final class IOSMonitorStore: ObservableObject {
         countryOverrides = loadedCountries
         clearedCountryOverrideIDs = loadedClearedCountries
         order = loadedOrder
-        widgetDefaultSort = loadedWidgetSort
+        widgetPreferences = WidgetPreferences.load(defaults: defaults)
+        lastRefreshAt = defaults.object(forKey: SharedDefaultsKeys.lastRefreshAt) as? Date
         syncSnapshot = loadedSyncSnapshot
         cloudSyncEnabled = loadedCloudSyncEnabled
         lastCloudSyncAt = loadedLastCloudSyncAt
@@ -139,7 +147,11 @@ final class IOSMonitorStore: ObservableObject {
 
         instances = sortedInstances(instances, by: .custom)
         advanceExpiredResetTimes()
-        publishWidgetSnapshot(reloadTimelines: false)
+        // A widget may have fetched newer data while the app was closed; don't replace it with our cache.
+        let savedAt = WidgetSnapshotCache.load(defaults: defaults)?.generatedAt ?? .distantPast
+        if (lastRefreshAt ?? .distantPast) >= savedAt {
+            publishWidgetSnapshot(reloadTimelines: false)
+        }
     }
 
     deinit {
@@ -277,6 +289,7 @@ final class IOSMonitorStore: ObservableObject {
 
         if !fetchedBySource.isEmpty {
             lastRefreshAt = .now
+            defaults.set(lastRefreshAt, forKey: SharedDefaultsKeys.lastRefreshAt)
             persistCachedInstances()
             publishWidgetSnapshot(reloadTimelines: true)
         }
@@ -563,9 +576,52 @@ final class IOSMonitorStore: ObservableObject {
 
     // MARK: - WidgetKit Snapshot Bridge
 
+    /// Fetches current data, hands it to the widgets and reports the outcome in `widgetUpdate`.
+    func updateWidgetsNow() async {
+        guard widgetUpdate != .updating else { return }
+        widgetUpdate = .updating
+
+        guard !enabledSources.isEmpty else {
+            widgetUpdate = .failed("没有已启用的监控服务，无法获取数据")
+            return
+        }
+        // A refresh may already be running; let it finish rather than skipping ours.
+        while isRefreshing {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        await refreshAll()
+        publishWidgetSnapshot(reloadTimelines: true)
+
+        if let connectionBanner {
+            let reason = connectionBanner.trimmingCharacters(in: CharacterSet(charactersIn: "。. "))
+            widgetUpdate = .failed("\(reason)。小组件仍显示上次的数据")
+            return
+        }
+        switch await installedWidgetCount() {
+        case 0:
+            widgetUpdate = .updated("数据已更新，但还没有添加小组件。长按桌面空白处即可添加")
+        case let count?:
+            widgetUpdate = .updated("已更新 \(count) 个小组件，共 \(totalCount) 台 VPS · \(Date.now.formatted(date: .omitted, time: .standard))")
+        case nil:
+            widgetUpdate = .updated("已更新，共 \(totalCount) 台 VPS · \(Date.now.formatted(date: .omitted, time: .standard))")
+        }
+    }
+
+    private func installedWidgetCount() async -> Int? {
+        await withCheckedContinuation { continuation in
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                continuation.resume(returning: try? result.get().count)
+            }
+        }
+    }
+
     func publishWidgetSnapshot(reloadTimelines: Bool) {
         let summary = trafficSummary
-        let provSummary = providersSummary
+        let previous = WidgetSnapshotCache.load(defaults: defaults)
+        // Provider status is not cached, so right after launch keep the counts from the last refresh.
+        let provSummary = providers.isEmpty
+            ? (ok: previous?.providersOk ?? 0, total: previous?.providersTotal ?? 0)
+            : providersSummary
         let items = instances.map { instance in
             WidgetInstanceItem(
                 id: instance.id,
@@ -585,7 +641,7 @@ final class IOSMonitorStore: ObservableObject {
             )
         }
         let snapshot = WidgetSnapshot(
-            generatedAt: lastRefreshAt ?? .now,
+            generatedAt: lastRefreshAt ?? .distantPast,
             providersOk: provSummary.ok,
             providersTotal: provSummary.total,
             instancesOnline: onlineCount,

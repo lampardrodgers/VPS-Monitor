@@ -23,6 +23,7 @@ struct VPSMonitorStatusWidget: Widget {
         }
         .configurationDisplayName("VPS 流量监控")
         .description("可自由选定要展示的 VPS 节点，在桌面与锁屏实时查看在线状态与流量配额。")
+        .contentMarginsDisabled()
         .supportedFamilies([
             .systemSmall,
             .systemMedium,
@@ -40,14 +41,20 @@ struct VPSMonitorWidgetEntryView: View {
     var body: some View {
         VPSWidgetContentView(
             snapshot: entry.snapshot,
-            sortMode: entry.sortMode,
-            selectedIDs: entry.selectedIDs,
-            onlyShowSelected: entry.onlyShowSelected,
-            headerTrafficScope: entry.headerTrafficScope,
+            preferences: entry.preferences,
             isConfigured: entry.isConfigured,
             isOfflineFallback: entry.isOfflineFallback,
             style: layoutStyle
         )
+        .padding(contentPadding)
+    }
+
+    private var contentPadding: CGFloat {
+        switch family {
+        case .accessoryCircular, .accessoryRectangular: 0
+        case .systemSmall: VPSWidgetContentView.LayoutStyle.small.contentPadding
+        default: VPSWidgetContentView.LayoutStyle.medium.contentPadding
+        }
     }
 
     private var layoutStyle: VPSWidgetContentView.LayoutStyle {

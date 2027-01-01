@@ -93,37 +93,54 @@ struct WidgetInstanceEntityQuery: EntityQuery {
 struct VPSWidgetConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "VPS Monitor 小组件设置" }
     static var description: IntentDescription {
-        IntentDescription("可自由选定具体要展示的 VPS 节点（支持多选），并选择右上角统计全部流量或展示节点流量。")
+        IntentDescription("默认跟随 App 里的小组件设置，也可以为这一个小组件单独指定 VPS、排序和流量统计方式。")
     }
 
-    @Parameter(title: "指定展示的 VPS")
+    @Parameter(title: "单独指定 VPS（留空跟随 App）")
     var selectedInstances: [WidgetInstanceEntity]?
 
     @Parameter(title: "仅显示指定节点", default: true)
     var onlyShowSelected: Bool
 
+    @Parameter(title: "排序与统计跟随 App", default: true)
+    var followsAppSettings: Bool
+
     @Parameter(title: "右上角流量统计", default: .allVPS)
     var headerTrafficScope: WidgetHeaderTrafficAppEnum
 
-    @Parameter(title: "未指定时的排序", default: .highestTraffic)
+    @Parameter(title: "排序方式", default: .highestTraffic)
     var sortMode: WidgetSortAppEnum
 
-    init() {
-        self.selectedInstances = nil
-        self.onlyShowSelected = true
-        self.headerTrafficScope = .allVPS
-        self.sortMode = .highestTraffic
+    static var parameterSummary: some ParameterSummary {
+        When(\.$followsAppSettings, .equalTo, true) {
+            Summary {
+                \.$selectedInstances
+                \.$onlyShowSelected
+                \.$followsAppSettings
+            }
+        } otherwise: {
+            Summary {
+                \.$selectedInstances
+                \.$onlyShowSelected
+                \.$followsAppSettings
+                \.$headerTrafficScope
+                \.$sortMode
+            }
+        }
     }
 
-    init(
-        selectedInstances: [WidgetInstanceEntity]? = nil,
-        onlyShowSelected: Bool = true,
-        headerTrafficScope: WidgetHeaderTrafficAppEnum = .allVPS,
-        sortMode: WidgetSortAppEnum = .highestTraffic
-    ) {
-        self.selectedInstances = selectedInstances
-        self.onlyShowSelected = onlyShowSelected
-        self.headerTrafficScope = headerTrafficScope
-        self.sortMode = sortMode
+    /// Combines this widget's own choices with the settings saved in the app.
+    func resolvedPreferences(app: WidgetPreferences = .load()) -> WidgetPreferences {
+        var result = app
+        if !followsAppSettings {
+            result.sortMode = sortMode.coreMode
+            result.headerTrafficScope = headerTrafficScope.coreScope
+        }
+        let ownSelection = selectedInstances?.map(\.id) ?? []
+        if !ownSelection.isEmpty {
+            result.selectedIDs = ownSelection
+            result.onlyShowSelected = onlyShowSelected
+        }
+        return result
     }
 }

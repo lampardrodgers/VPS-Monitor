@@ -1,6 +1,5 @@
 import SwiftUI
 import VPSMonitorCore
-import WidgetKit
 
 struct SettingsView: View {
     @ObservedObject var store: IOSMonitorStore
@@ -94,24 +93,13 @@ struct SettingsView: View {
             NavigationLink {
                 WidgetPreviewView(store: store)
             } label: {
-                Label("预览桌面与锁屏小组件", systemImage: "rectangle.3.group")
+                Label("小组件设置与预览", systemImage: "rectangle.3.group")
             }
-
-            Picker("小组件默认排序", selection: $store.widgetDefaultSort) {
-                ForEach(WidgetSortMode.allCases, id: \.self) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-
-            Button {
-                store.publishWidgetSnapshot(reloadTimelines: true)
-            } label: {
-                Label("立即刷新桌面小组件", systemImage: "square.grid.2x2")
-            }
+            WidgetUpdateButton(store: store)
         } header: {
             Text("桌面与锁屏小组件")
         } footer: {
-            Text("小组件支持小号、中号、大号和锁屏规格，每 15 分钟自动后台更新一次，长按桌面小组件可自定义排序或指定固定关注的 VPS。")
+            Text("系统会定期在后台更新小组件，约每 15 分钟一次。")
         }
     }
 

@@ -25,6 +25,9 @@ public enum SharedDefaultsKeys {
     public static let cloudSyncEnabled = "monitor.cloudSyncEnabled.v1"
     public static let lastCloudSyncAt = "monitor.lastCloudSyncAt.v1"
     public static let widgetSnapshot = "monitor.widgetSnapshot.v1"
+    public static let widgetPreferences = "monitor.widgetPreferences.v1"
+    public static let lastRefreshAt = "monitor.lastRefreshAt.v1"
+    /// Legacy: only read to migrate into `widgetPreferences`.
     public static let widgetDefaultSort = "monitor.widgetDefaultSort.v1"
     public static let aliyunAutoRefresh = "monitor.aliyunAutoRefresh.v1"
 }
